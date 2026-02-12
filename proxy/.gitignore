@@ -1,0 +1,25 @@
+# Compiled eBPF objects
+*.o
+*.ll
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+
+# Logs
+*.log
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# System
+.DS_Store
