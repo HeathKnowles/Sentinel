@@ -1,0 +1,17 @@
+{
+  "window_fix": true,
+  "schema_enforcement": true,
+  "l2_expected_schema_found": true,
+  "onnx_install_ok": true,
+  "onnx_used": "production",
+  "p50_onx_ms": 0.0104,
+  "p95_onx_ms": 0.0141,
+  "p99_onx_ms": 0.0205,
+  "tests_passed": true,
+  "archive_path": "l1/archive/20260214_1441",
+  "release_zip": "l1/release/sentinel-l1-20260214.zip",
+  "remaining_high_risks": [
+    "model_fragility",
+    "Model fragility under stealth/evasive traffic"
+  ]
+}

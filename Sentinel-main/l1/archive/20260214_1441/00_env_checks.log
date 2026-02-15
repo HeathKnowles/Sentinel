@@ -1,0 +1,7 @@
+REPO_ROOT=C:\Users\navne\Downloads\Sentinel-main\Sentinel-main
+l1 exists: True
+proxy exists: True
+ml_engine exists: True
+git is-inside-work-tree exit: 128
+last commit: N/A
+mkdir -p l1/logs: done

@@ -1,0 +1,5 @@
+Inference latency (ms):
+  p50: 30.817
+  p95: 42.766
+  p99: 55.652
+Wrote C:\Users\navne\Downloads\Sentinel-main\Sentinel-main\l1\artifacts\latency_report.json

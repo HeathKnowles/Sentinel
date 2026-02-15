@@ -1,0 +1,7 @@
+t_packet_received (sim): 55202.893257
+t_verdict_generated: 55202.8936819
+t_add_ip_rule_called: 55202.8936977
+Prep (to_vec+norm): 0.024 ms
+Model: 0.098 ms
+Map update: 0.016 ms
+Processing latency excluding model: 0.039 ms

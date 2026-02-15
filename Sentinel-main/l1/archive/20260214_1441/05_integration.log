@@ -1,0 +1,7 @@
+infer_service exit: 0
+
+2026-02-14 19:21:02,484 [INFO] Test mode: reading pcap C:\Users\navne\Downloads\Sentinel-main\Sentinel-main\l1\tests\sample.pcap
+2026-02-14 19:21:02,520 [INFO] Decision: 192.168.1.10 -> malicious (conf=1.000) none
+2026-02-14 19:21:02,520 [INFO] Done (pcap mode)
+
+Integration: test-mode run (no root/XDP); blacklist_latency_ms N/A

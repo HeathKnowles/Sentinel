@@ -1,0 +1,31 @@
+L1 production release verification
+==================================
+Timestamp: 2025-02-13 (verification run)
+Environment: Python 3.13.9, 16 CPU cores (Windows)
+
+Commands run
+------------
+1. Linter (production files only, exclude archive):
+   python -m flake8 l1/feature_extractor.py l1/infer_service.py l1/l2_contract_check.py l1/package_release.py l1/tests/ --max-line-length=120
+
+2. Full test suite:
+   python -m pytest l1/tests -v --tb=short
+
+3. Throughput test (with duration):
+   python -m pytest l1/tests/test_sustained_throughput.py -v --durations=0
+
+4. Package release:
+   python l1/package_release.py
+
+Results
+-------
+Linter: OK (exit 0, zero warnings).
+
+Unit tests: 16 passed.
+
+Throughput test: PASSED. Elapsed time for 10,000 flow windows (real ONNX): 0.42s (under 3.0s limit).
+
+Release ZIP: l1/release/l1_production_release_YYYYMMDD.zip (see directory for exact filename).
+
+Note: Workspace was not a git repository; no commit was performed. To commit: initialize git, then commit with message:
+  prod: harden L1 sliding-window, backpressure, normalization; add throughput test & release packaging

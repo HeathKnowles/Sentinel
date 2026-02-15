@@ -1,0 +1,6 @@
+=== pip install --upgrade pip setuptools wheel ===
+Requirement already satisfied: pip in ...
+Successfully installed setuptools-82.0.0 wheel-0.46.3
+
+=== pip install --upgrade skl2onnx onnxruntime onnx numpy scikit-learn ===
+Successfully installed flatbuffers-25.12.19 ml_dtypes-0.5.4 mpmath-1.3.0 onnx-1.20.1 onnxruntime-1.24.1 skl2onnx-1.20.0 sympy-1.14.0
