@@ -1,9 +1,0 @@
-{
-  "data_source": "synthetic",
-  "test_accuracy": 1.0,
-  "n_train": 3200,
-  "n_test": 800,
-  "model_pkl": "l1/artifacts\\model.pkl",
-  "model_onnx": null,
-  "normalizer": "l1/artifacts\\normalizer.json"
-}

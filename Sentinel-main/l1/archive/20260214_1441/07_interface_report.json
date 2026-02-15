@@ -1,6 +1,0 @@
-{
-  "transport": "L1 emits FlowWindow via in-process queue; infer_service writes decisions.log with feature_vector (20 floats). No shared memory or socket in current implementation.",
-  "FEATURE_SCHEMA_VERSION": "not defined in L1 (add if L2 requires)",
-  "sample_row": "feature_vector: list of 20 floats in FEATURE_NAMES order",
-  "ml_engine_present": true
-}

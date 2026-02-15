@@ -1,4 +1,0 @@
-struct.pack('20f', *vec) -> 80 bytes (OK)
-Hex dump (first 40 bytes): 000000000000803f0000004000004040000080400000a0400000c0400000e0400000004100001041
-C struct: float features[20]; -> 20*4 = 80 bytes
-L2 memory safe (no float64, 80 bytes): True

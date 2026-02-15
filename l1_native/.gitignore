@@ -1,0 +1,9 @@
+build/
+build-tsan/
+*.o
+*.obj
+*.so
+*.dll
+*.exe
+*.dylib
+.cache/

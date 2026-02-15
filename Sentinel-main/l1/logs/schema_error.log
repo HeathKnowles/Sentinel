@@ -1,4 +1,0 @@
-L1/L2 schema hash mismatch.
-L1 current hash: 992b7f66
-L2 expected hash: 00000000
-Align feature schema or update l2_expected_schema.json.

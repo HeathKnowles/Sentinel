@@ -1,1 +1,0 @@
-Sanitization: _sanitize_feature_value and _sanitize_features present; applied in compute_features return and to_feature_vector. No per-flow sanitization count in production path.
