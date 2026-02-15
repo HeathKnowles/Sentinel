@@ -1,0 +1,33 @@
+Feature vectors (first 5 dims):
+  A_flash_crowd: [50.63291139240375, 10126.58227848075, 200.0, 1580.000000000041, 1.0]
+  B_syn_flood: [1002.0040080159846, 60120.24048095907, 60.0, 499.00000000002365, 1.0]
+  C_botnet: [10.154433653268338, 1015.4433653268338, 100.0, 5908.749030103536, 0.5333333333333333]
+  D_udp_amplification: [2005.0125313288875, 2406015.037594665, 1200.0, 199.4999999999436, 0.0]
+  E_baseline: [2.2222222222222223, 444.44444444444446, 200.0, 4500.0, 1.0]
+
+Pairwise cosine similarity:
+  A_flash_crowd vs B_syn_flood: 0.9890
+  A_flash_crowd vs C_botnet: 0.3190
+  A_flash_crowd vs D_udp_amplification: 0.9879
+  A_flash_crowd vs E_baseline: 0.2498
+  B_syn_flood vs C_botnet: 0.1772
+  B_syn_flood vs D_udp_amplification: 0.9998
+  B_syn_flood vs E_baseline: 0.1058
+  C_botnet vs D_udp_amplification: 0.1691
+  C_botnet vs E_baseline: 0.9909
+  D_udp_amplification vs E_baseline: 0.0977
+
+Avg pairwise cosine sim: 0.5086, max: 0.9998
+FLAG: Vectors highly similar across attack types (feature insufficiency)
+
+--- Section 6 evasion ---
+Stealth pattern: ~33% SYN, PPS~67, high entropy (40 IPs)
+Model confidence (malicious): 0.0000
+Verdict: benign
+Model fragility DETECTED: stealth pattern classified as benign (evasive traffic can evade)
+
+--- Section 7 schema ---
+FEATURE_SCHEMA_HASH (canonical): 992b7f66
+Hash after reorder (swap first two): 05c029c0
+Mismatch: True
+Schema enforcement: enabled when --enforce-schema and l2_expected_schema.json (matching hash) present

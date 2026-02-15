@@ -1,0 +1,5 @@
+t=100ms | window_size=206 unique_src_ips=43 src_ip_entropy=5.3360
+t=200ms | window_size=207 unique_src_ips=43 src_ip_entropy=5.3447
+t=300ms | window_size=207 unique_src_ips=43 src_ip_entropy=5.3447
+t=500ms | window_size=206 unique_src_ips=43 src_ip_entropy=5.3360
+Eviction strictly timestamp-based: True

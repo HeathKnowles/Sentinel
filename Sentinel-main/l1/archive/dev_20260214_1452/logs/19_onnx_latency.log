@@ -1,0 +1,19 @@
+ONNX inference latency (ms)
+onnx_backend_details: onnxruntime 1.24.1, provider=CPUExecutionProvider, intra_op_num_threads=1, inter_op_num_threads=1
+n=1000 (after 50 warmup), input shape (1, 20), seed 42
+p50=0.0104
+p95=0.0141
+p99=0.0205
+mean=0.0117
+stddev=0.0051
+histogram (10 bins):
+  [0.0095, 0.0196): 987
+  [0.0196, 0.0296): 8
+  [0.0296, 0.0397): 1
+  [0.0397, 0.0497): 1
+  [0.0497, 0.0598): 1
+  [0.0598, 0.0699): 0
+  [0.0699, 0.0799): 0
+  [0.0799, 0.0900): 0
+  [0.0900, 0.1000): 0
+  [0.1000, 0.1101): 2

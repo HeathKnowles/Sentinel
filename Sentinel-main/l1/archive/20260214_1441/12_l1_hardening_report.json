@@ -1,0 +1,8 @@
+{
+  "p50_before_ms": 30.985,
+  "p50_after_ms": 28.915999995660968,
+  "integration_blacklist_latency_ms": 46.94640000525396,
+  "schema_hash": "992b7f66",
+  "deterministic": true,
+  "latency_bottleneck": "model.predict_proba (sklearn RandomForest)"
+}

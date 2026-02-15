@@ -1,0 +1,13 @@
+{
+  "test_accuracy": 1.0,
+  "latency_p50_ms": 51.99129995889962,
+  "latency_p95_ms": 70.58480009436607,
+  "latency_p99_ms": 92.2089999075979,
+  "blacklists_added_during_test": null,
+  "files_created": [
+    "l1/artifacts/model.pkl",
+    "l1/artifacts/normalizer.json",
+    "l1/artifacts/train_report.json",
+    "l1/artifacts/latency_report.json"
+  ]
+}

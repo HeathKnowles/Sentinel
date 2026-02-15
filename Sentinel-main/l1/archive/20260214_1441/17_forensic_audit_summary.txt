@@ -1,0 +1,7 @@
+Forensic audit summary
+window_eviction_correct: True
+schema_enforced: True
+pure_model_latency_ms: 0.0176
+l2_memory_safe: True
+overall_risk_level: MEDIUM
+structural_risks: ['Model fragility under stealth/evasive traffic']

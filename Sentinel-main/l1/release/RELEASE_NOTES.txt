@@ -1,0 +1,24 @@
+Sentinel L1 — Production Clean Release
+======================================
+
+This package contains only production L1 files for integration with external L2 (C++ Random Forest consuming 20 float features).
+
+Contents:
+  feature_extractor.py   — Flow aggregation, canonical 20-feature vector
+  infer_service.py       — ONNX-only inference daemon
+  l2_contract_check.py  — Schema lock and 20-float contract
+  schema.json            — L1 feature schema (hash: 992b7f66)
+  l2_expected_schema.json — L2 expected schema (must match)
+  artifacts/model.onnx   — Inference model (required)
+  artifacts/normalizer.json — Feature normalization
+  requirements.txt       — numpy, scapy, onnxruntime
+  README.md              — Documentation
+  tests/                 — Contract and schema tests only
+
+No training, conversion, surrogate, or sklearn fallback. Schema mismatch or missing model.onnx → startup exit.
+
+Run tests: pytest l1/tests -q
+Test mode:  python -m l1.infer_service --test-mode <pcap> --no-controller
+
+Zip: l1/release/sentinel-l1-clean-202602141453.zip
+SHA256: d5e584169d1e16508cbc003507d2968e11e4568e83eb27b005687ea5a4d32717
