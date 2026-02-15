@@ -1,0 +1,3 @@
+# L1 Native CI matrix. GitHub Actions: see .github/workflows/l1_native.yml
+# Jobs: unit-tests (ubuntu-latest, gcc), tsan (ubuntu-latest, clang, -DL1_RUN_TSAN=ON), bench (release, bench_runner --bench-concurrent --duration 30, archive artifacts/bench.log)
+# All jobs must pass before merge.

@@ -1,0 +1,68 @@
+# L1 Native: unit tests, TSAN, lifecycle bench. All jobs must pass before merge.
+name: L1 Native
+
+on:
+  push:
+    paths: ['l1_native/**', 'l1/schema.json', '.github/workflows/l1_native.yml']
+  pull_request:
+    paths: ['l1_native/**', 'l1/schema.json', '.github/workflows/l1_native.yml']
+
+jobs:
+  unit-tests:
+    name: unit-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (GCC RelWithDebInfo)
+        run: |
+          cd l1_native
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+          cmake --build . -j
+      - name: Run unit tests
+        run: |
+          cd l1_native/build
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          ./tests/test_flow_table
+          ./tests/test_flow_table --test-gen-wrap
+          ./tests/test_feature_invariants
+
+  tsan:
+    name: tsan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with TSAN (Clang)
+        run: |
+          cd l1_native
+          mkdir -p build-tsan && cd build-tsan
+          cmake -DCMAKE_BUILD_TYPE=Debug -DL1_RUN_TSAN=ON -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang ..
+          cmake --build . -j
+      - name: Run TSAN stress
+        run: |
+          cd l1_native/build-tsan
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          ./tests/test_flow_table --stress-threaded --duration 10
+
+  bench:
+    name: bench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build release
+        run: |
+          cd l1_native
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+          cmake --build . -j
+      - name: Run lifecycle bench
+        run: |
+          cd l1_native/build
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          mkdir -p ../artifacts
+          ./bench/bench_runner --bench-concurrent --duration 30 --stride 8 --inference_queue_capacity 8192 2>&1 | tee ../artifacts/bench.log
+      - name: Upload bench log
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-log
+          path: l1_native/artifacts/bench.log

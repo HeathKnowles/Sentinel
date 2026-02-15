@@ -1,0 +1,2 @@
+# L1 Native audit pipeline. Full workflow: .github/workflows/l1_native_audit.yml
+# Jobs: unit tests, TSAN (10s), bench (30s), artifact upload. L1_SCHEMA_PATH = workspace l1/schema.json.

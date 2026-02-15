@@ -1,10 +1,39 @@
-# Python-generated files
+# =========================
+# Python
+# =========================
 __pycache__/
-*.py[oc]
+*.py[cod]
+*.pyo
+*.egg-info/
 build/
 dist/
 wheels/
-*.egg-info
 
-# Virtual environments
-.venv
+# =========================
+# Virtual Environments
+# =========================
+.venv/
+.python-version
+
+# =========================
+# Editor / OS Noise
+# =========================
+.vscode/
+.DS_Store
+Thumbs.db
+
+# =========================
+# L1 Runtime / Native Build
+# =========================
+l1/logs/
+l1/release/
+l1/archive/
+l1_native/build/
+artifacts/
+patches/
+
+# =========================
+# Local / Audit / Temp
+# =========================
+*.exe
+verify_output.txt

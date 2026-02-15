@@ -1,0 +1,54 @@
+# L1 Native audit: unit tests, TSAN (10s), bench (30s), artifact upload.
+name: L1 Native Audit
+
+on:
+  push:
+    paths: ['l1_native/**', 'l1/schema.json', '.github/workflows/l1_native_audit.yml', 'run_audit.sh', 'Dockerfile']
+  pull_request:
+    paths: ['l1_native/**', 'l1/schema.json', '.github/workflows/l1_native_audit.yml', 'run_audit.sh', 'Dockerfile']
+
+jobs:
+  audit:
+    name: audit
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (GCC RelWithDebInfo)
+        run: |
+          cd l1_native
+          mkdir -p build && cd build
+          cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
+          cmake --build . -j
+      - name: Unit tests
+        run: |
+          cd l1_native/build
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          ./tests/test_flow_table
+          ./tests/test_flow_table --test-gen-wrap
+          ./tests/test_feature_invariants
+      - name: TSAN build and run (10s)
+        run: |
+          cd l1_native
+          mkdir -p build-tsan && cd build-tsan
+          cmake -DCMAKE_BUILD_TYPE=Debug -DL1_RUN_TSAN=ON -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang ..
+          cmake --build . -j
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          ./tests/test_flow_table --stress-threaded --duration 10
+      - name: Lifecycle bench (30s)
+        run: |
+          cd l1_native/build
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          mkdir -p ../../artifacts
+          ./bench/bench_runner --bench-concurrent --duration 30 --stride 8 --inference_queue_capacity 8192 2>&1 | tee ../../artifacts/bench.log
+      - name: Free count verification
+        run: |
+          cd l1_native/build
+          export L1_SCHEMA_PATH="$GITHUB_WORKSPACE/l1/schema.json"
+          ./tests/test_flow_table --verify-free-count 2>&1 | tee ../../artifacts/free_verify.log
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-artifacts
+          path: |
+            artifacts/bench.log
+            artifacts/free_verify.log

@@ -1,0 +1,181 @@
+{
+  "production_hardened": true,
+  "files_kept": [
+    "af_packet_capture.py",
+    "feature_extractor.py",
+    "infer_service.py",
+    "l2_contract_check.py",
+    "schema.json",
+    "l2_expected_schema.json",
+    "artifacts/model.onnx",
+    "artifacts/normalizer.json",
+    "requirements.txt",
+    "README.md",
+    "CONTEXT.md",
+    "tests/test_afpacket_capture_basic.py",
+    "tests/test_afpacket_ring_init.py",
+    "tests/test_high_pps_simulation.py",
+    "tests/test_feature_extraction.py",
+    "tests/test_contract_schema.py",
+    "tests/test_sustained_throughput.py",
+    "tests/__init__.py",
+    "tests/regression_feature_vector_hash.txt",
+    "__init__.py"
+  ],
+  "files_archived": [
+    {
+      "path": "scripts/forensic_audit.py",
+      "reason": "forensic script"
+    },
+    {
+      "path": "scripts/archive_and_release.py",
+      "reason": "release helper"
+    },
+    {
+      "path": "scripts/run_onnx_release_patch.py",
+      "reason": "ONNX conversion/surrogate script"
+    },
+    {
+      "path": "scripts/generate_hardening_report.py",
+      "reason": "debug/hardening report"
+    },
+    {
+      "path": "scripts/generate_report.py",
+      "reason": "debug report"
+    },
+    {
+      "path": "scripts/phase1_archive_dev.py",
+      "reason": "archive script"
+    },
+    {
+      "path": "mock_map_adapter.py",
+      "reason": "mock for tests only"
+    },
+    {
+      "path": "train_model.py",
+      "reason": "training; not production inference"
+    },
+    {
+      "path": "run_verification.py",
+      "reason": "verification runner"
+    },
+    {
+      "path": "artifacts/synthetic_data_seed42.py",
+      "reason": "surrogate data generator"
+    },
+    {
+      "path": "artifacts/latency_report.json",
+      "reason": "dev artifact"
+    },
+    {
+      "path": "artifacts/report.json",
+      "reason": "dev artifact"
+    },
+    {
+      "path": "artifacts/train_report.json",
+      "reason": "dev artifact"
+    },
+    {
+      "path": "DOCS.md",
+      "reason": "consolidated into README.md"
+    },
+    {
+      "path": "README_NEXT_STEPS.md",
+      "reason": "consolidated into README.md"
+    },
+    {
+      "path": "REFINEMENT_DIFF.md",
+      "reason": "dev doc"
+    },
+    {
+      "path": "CLEANUP_MANIFEST.txt",
+      "reason": "previous cleanup manifest"
+    },
+    {
+      "path": "tests/test_integration_mock_map.py",
+      "reason": "uses mock_map_adapter"
+    },
+    {
+      "path": "tests/bench_latency.py",
+      "reason": "benchmark script"
+    },
+    {
+      "path": "tests/generate_attack.py",
+      "reason": "test helper"
+    },
+    {
+      "path": "tests/make_sample_pcap.py",
+      "reason": "test helper"
+    },
+    {
+      "path": "tests/verify_l1.py",
+      "reason": "verification script"
+    },
+    {
+      "path": "logs/17_forensic_audit_report.json",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/19_onnx_latency.log",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/21_patch_summary.json",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/22_install_logs.txt",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/22_patch_error.log",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/23_model_conversion.log",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/24_uncertainty_test.log",
+      "reason": "log file"
+    },
+    {
+      "path": "logs/25_pytest_after_cleanup.log",
+      "reason": "log file"
+    },
+    {"path": "tests/test_inference_blacklist.py", "reason": "controller/mock tests"}
+  ],
+  "archive_path": "l1/archive/dev_20260214_1452",
+  "reasons": {
+    "scripts/forensic_audit.py": "forensic script",
+    "scripts/archive_and_release.py": "release helper",
+    "scripts/run_onnx_release_patch.py": "ONNX conversion/surrogate script",
+    "scripts/generate_hardening_report.py": "debug/hardening report",
+    "scripts/generate_report.py": "debug report",
+    "scripts/phase1_archive_dev.py": "archive script",
+    "mock_map_adapter.py": "mock for tests only",
+    "train_model.py": "training; not production inference",
+    "run_verification.py": "verification runner",
+    "artifacts/synthetic_data_seed42.py": "surrogate data generator",
+    "artifacts/latency_report.json": "dev artifact",
+    "artifacts/report.json": "dev artifact",
+    "artifacts/train_report.json": "dev artifact",
+    "DOCS.md": "consolidated into README.md",
+    "README_NEXT_STEPS.md": "consolidated into README.md",
+    "REFINEMENT_DIFF.md": "dev doc",
+    "CLEANUP_MANIFEST.txt": "previous cleanup manifest",
+    "tests/test_integration_mock_map.py": "uses mock_map_adapter",
+    "tests/bench_latency.py": "benchmark script",
+    "tests/generate_attack.py": "test helper",
+    "tests/make_sample_pcap.py": "test helper",
+    "tests/verify_l1.py": "verification script",
+    "logs/17_forensic_audit_report.json": "log file",
+    "logs/19_onnx_latency.log": "log file",
+    "logs/21_patch_summary.json": "log file",
+    "logs/22_install_logs.txt": "log file",
+    "logs/22_patch_error.log": "log file",
+    "logs/23_model_conversion.log": "log file",
+    "logs/24_uncertainty_test.log": "log file",
+    "logs/25_pytest_after_cleanup.log": "log file"
+  }
+}

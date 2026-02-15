@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "hash": "992b7f66",
+  "features": [
+    "pps",
+    "bps",
+    "avg_pkt_size",
+    "flow_duration",
+    "tcp_ratio",
+    "udp_ratio",
+    "icmp_ratio",
+    "protocol_entropy",
+    "syn_ratio",
+    "ack_ratio",
+    "rst_ratio",
+    "fin_ratio",
+    "tcp_flags_entropy",
+    "unique_src_ips",
+    "src_ip_entropy",
+    "src_port_entropy",
+    "dst_port_entropy",
+    "inter_arrival_mean",
+    "inter_arrival_variance",
+    "packet_count_variance"
+  ]
+}
