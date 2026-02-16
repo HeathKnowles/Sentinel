@@ -1,0 +1,28 @@
+{
+  "odl_host": "localhost",
+  "odl_port": 8181,
+  "odl_username": "admin",
+  "odl_password": "admin",
+  "odl_topology": "openflow:1",
+  
+  "block_threshold": 0.9,
+  "rate_limit_threshold": 0.75,
+  "max_flows_per_ip": 100,
+  
+  "min_timeout_sec": 60,
+  "max_timeout_sec": 3600,
+  "default_timeout_sec": 300,
+  
+  "timeout_increase_factor": 1.5,
+  "timeout_decrease_factor": 0.8,
+  "repeat_attack_window_sec": 600,
+  
+  "max_cache_entries": 100000,
+  "cache_cleanup_interval_sec": 60,
+  
+  "rate_limit_default_kbps": 1000,
+  
+  "log_path": "sdncontrol/logs/decisions.jsonl",
+  "enable_logging": true,
+  "log_level": 1
+}
