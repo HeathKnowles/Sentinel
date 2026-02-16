@@ -1,0 +1,1 @@
+{"timestamp_us":1771221235653092,"src_ip":"32.99.100.32","dst_ip":"126.47.83.101","src_port":28276,"dst_port":26990,"protocol":101,"verdict":"benign","confidence":0.0000,"inference_latency_us":470}

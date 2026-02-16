@@ -1,0 +1,14 @@
+{
+  "model_path": "ml_engine/models/model.onnx",
+  "normalizer_path": "ml_engine/models/normalizer.json",
+  "log_path": "ml_engine/logs/verdicts.jsonl",
+  "bpf_map_path": "/sys/fs/bpf/xdp/globals/ip_rules_map",
+  "confidence_threshold": 0.8,
+  "batch_size": 64,
+  "batch_timeout_ms": 10,
+  "max_blacklist_updates_per_sec": 1000,
+  "onnx_threads": 1,
+  "enable_ebpf": true,
+  "enable_logging": true,
+  "log_level": 1
+}
