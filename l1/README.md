@@ -23,7 +23,7 @@ This component is the "brain" of the real-time pipeline. It consumes aggregated 
 ## 🚀 How It Works (The Pipeline)
 
 1.  **L0 (XDP):** Filters packets in kernel.
-2.  **L1 Native (C++):** Captures packets, aggregates flows, computes raw features.
+2.  **L1 Native (C++):** Captures packets, aggregates flows, computes raw features (uses Welford's algorithm for packet-length and inter-arrival variance).
 3.  **The Bridge (Stdin):** C++ Daemon writes `L1Output` structs (93 bytes) to `stdout`.
 4.  **L1 Python (This Service):**
     *   Reads 93 bytes from `stdin`.

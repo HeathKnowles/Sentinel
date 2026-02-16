@@ -31,7 +31,8 @@ struct PacketInfo {
 
 /*
  * HotState: per-packet only. No histograms, no bucket arrays, no IP slot tables.
- * Exactly 64 bytes. Embedded in FlowHot. Touched every packet.
+ * 80 bytes. Embedded in FlowHot. Touched every packet.
+ * size_sum/size_M2: Welford online variance for packet length.
  */
 struct HotState {
     uint64_t n;
@@ -49,8 +50,10 @@ struct HotState {
     uint64_t ia_n;
     double ia_sum;
     double ia_M2;
+    double size_sum;   /* sum of packet sizes for Welford */
+    double size_M2;    /* sum of squared differences for packet_length_variance */
 };
-static_assert(sizeof(HotState) == 64, "HotState must be exactly 64 bytes");
+static_assert(sizeof(HotState) == 80, "HotState must be exactly 80 bytes");
 
 /*
  * ColdMin: minimal protocol counters zeroed on allocation only. Ensures consistent

@@ -25,4 +25,4 @@ Set `L1_SCHEMA_PATH` to `l1/schema.json` when running tests or bench.
 
 ## Schema
 
-Feature order matches `l1/schema.json` (hash `992b7f66`). See `../l1/README.md` for the bridge documentation and `../l1/L2_HANDOFF.md` for L2 developer instructions.
+Feature order matches `l1/schema.json` (hash `c11072cf`). See `../l1/README.md` for the bridge documentation and `../l1/L2_HANDOFF.md` for L2 developer instructions.

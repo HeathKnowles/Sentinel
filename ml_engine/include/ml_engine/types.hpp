@@ -8,6 +8,14 @@ namespace ml_engine {
 
 constexpr std::size_t NUM_FEATURES = 20;
 
+// L1 feature vector order (index 0..19). Unidirectional: backward/down_up/bwd_pps = 0.
+// 0: flow_packets_per_s, 1: flow_bytes_per_s, 2: flow_duration, 3: avg_packet_size,
+// 4: packet_length_variance, 5: flow_iat_mean, 6: flow_iat_std,
+// 7: syn_flag_count, 8: ack_flag_count, 9: rst_flag_count, 10: fin_flag_count,
+// 11: active_mean, 12: active_std, 13: idle_mean, 14: idle_std,
+// 15: total_fwd_packets, 16: total_backward_packets, 17: down_up_ratio,
+// 18: fwd_packets_per_s, 19: bwd_packets_per_s.
+
 // L1Output binary format from l1_native daemon (93 bytes total)
 // Header: network byte order, Features: host byte order
 #pragma pack(push, 1)

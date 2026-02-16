@@ -20,7 +20,7 @@ static constexpr uint32_t LRU_NIL = 0xFFFFFFFFu;
  * Dependent DRAM loads per hit: 1.
  */
 /*
- * FlowHot: Tier 1 hot path. ≤128 bytes. First 64B metadata, second 64B embedded HotState.
+ * FlowHot: Tier 1 hot path. 128 bytes. Metadata + 80-byte HotState (packet size variance).
  * Per-packet we touch only this; no pointer chase to ColdState.
  */
 struct alignas(64) FlowHot {
@@ -34,11 +34,11 @@ struct alignas(64) FlowHot {
     uint8_t _pad1;
     uint32_t clock_prev;
     uint32_t clock_next;
-    char _pad2[20];
+    char _pad2[8];
     HotState hot_state;
 };
-static_assert(sizeof(FlowHot) <= 128, "FlowHot must be at most 128 bytes");
-static_assert(sizeof(FlowHot) == 128, "FlowHot must be exactly 128 bytes (64 metadata + 64 HotState)");
+static_assert(sizeof(FlowHot) <= 144, "FlowHot must be at most 144 bytes");
+static_assert(sizeof(FlowHot) == 128, "FlowHot must be exactly 128 bytes (40 + 8 + 80 HotState)");
 
 class FlowTable {
 public:

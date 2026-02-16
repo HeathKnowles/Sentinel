@@ -7,7 +7,7 @@
 namespace l1_native {
 
 /** Expected hash (first 8 hex chars of SHA256 of canonical feature name list). Must match l1/feature_extractor.py FEATURE_SCHEMA_HASH. */
-static constexpr const char EXPECTED_SCHEMA_HASH[] = "992b7f66";
+static constexpr const char EXPECTED_SCHEMA_HASH[] = "c11072cf";
 static_assert(sizeof(EXPECTED_SCHEMA_HASH) == 9, "EXPECTED_SCHEMA_HASH must be 8 hex chars");
 
 /**

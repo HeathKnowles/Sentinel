@@ -16,16 +16,18 @@ This document outlines where your work (Model Training & Feature Evaluation) fit
 We have a strict **Schema Lock** in place. The L1 pipeline produces **exactly 20 features** in a specific order.
 
 **Feature List (Fixed):**
-1.  `pps`, `bps`, `avg_pkt_size`, `flow_duration`
-2.  `tcp_ratio`, `udp_ratio`, `icmp_ratio`, `protocol_entropy`
-3.  `syn_ratio`, `ack_ratio`, `rst_ratio`, `fin_ratio`
-4.  `tcp_flags_entropy`, `unique_src_ips`
-5.  `src_ip_entropy`, `src_port_entropy`, `dst_port_entropy`
-6.  `inter_arrival_mean`, `inter_arrival_variance`, `packet_count_variance`
+1.  `flow_packets_per_s`, `flow_bytes_per_s`, `flow_duration`, `avg_packet_size`
+2.  `packet_length_variance` *(New!)*, `flow_iat_mean`, `flow_iat_std`
+3.  `syn_flag_count`, `ack_flag_count`, `rst_flag_count`, `fin_flag_count` *(Raw counts)*
+4.  `active_mean`, `active_std`, `idle_mean`, `idle_std` *(Placeholder: 0.0)*
+5.  `total_fwd_packets`, `total_backward_packets` *(0.0)*, `down_up_ratio` *(0.0)*
+6.  `fwd_packets_per_s`, `bwd_packets_per_s` *(0.0)*
+
+> **Note:** Backward, Active/Idle, and Ratio features are currently **hardcoded to 0.0** due to the **unidirectional L1 architecture**. The L1 flow table does not track return (backward) traffic in the same flow entry, so `total_backward_packets`, `bwd_packets_per_s`, and `down_up_ratio` are always 0. Active/idle statistics are placeholders. This prevents L2 confusion when interpreting the vector.
 
 **Contract File:**
 *   See `l1/l2_expected_schema.json`.
-*   Current Hash: `992b7f66` (v1).
+*   Current Hash: `c11072cf` (v1).
 *   **Do not change this** without coordinating with L1.
 
 ## 3. Your Deliverables

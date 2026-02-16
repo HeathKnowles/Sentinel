@@ -7,12 +7,13 @@ Captures live traffic (or reads pcap), aggregates by 5-tuple, computes features
 per flow window. Evicts flows idle for 3 * window_ms.
 
 Feature vector order (fixed for L2 interface; index 0..19):
-  0: pps, 1: bps, 2: avg_pkt_size, 3: flow_duration,
-  4: tcp_ratio, 5: udp_ratio, 6: icmp_ratio, 7: protocol_entropy,
-  8: syn_ratio, 9: ack_ratio, 10: rst_ratio, 11: fin_ratio,
-  12: tcp_flags_entropy, 13: unique_src_ips, 14: src_ip_entropy,
-  15: src_port_entropy, 16: dst_port_entropy,
-  17: inter_arrival_mean, 18: inter_arrival_variance, 19: packet_count_variance.
+  0: flow_packets_per_s, 1: flow_bytes_per_s, 2: flow_duration, 3: avg_packet_size,
+  4: packet_length_variance, 5: flow_iat_mean, 6: flow_iat_std,
+  7: syn_flag_count, 8: ack_flag_count, 9: rst_flag_count, 10: fin_flag_count,
+  11: active_mean, 12: active_std, 13: idle_mean, 14: idle_std,
+  15: total_fwd_packets, 16: total_backward_packets, 17: down_up_ratio,
+  18: fwd_packets_per_s, 19: bwd_packets_per_s.
+Unidirectional: total_backward_packets, bwd_packets_per_s, down_up_ratio = 0.
 All values are finite floats (NaN/Inf sanitized to 0.0 before output).
 """
 
@@ -47,26 +48,26 @@ logger = logging.getLogger(__name__)
 
 # Feature names (20 total); order is fixed for L2 contract.
 FEATURE_NAMES = [
-    "pps",
-    "bps",
-    "avg_pkt_size",
+    "flow_packets_per_s",
+    "flow_bytes_per_s",
     "flow_duration",
-    "tcp_ratio",
-    "udp_ratio",
-    "icmp_ratio",
-    "protocol_entropy",
-    "syn_ratio",
-    "ack_ratio",
-    "rst_ratio",
-    "fin_ratio",
-    "tcp_flags_entropy",
-    "unique_src_ips",
-    "src_ip_entropy",
-    "src_port_entropy",
-    "dst_port_entropy",
-    "inter_arrival_mean",
-    "inter_arrival_variance",
-    "packet_count_variance",
+    "avg_packet_size",
+    "packet_length_variance",
+    "flow_iat_mean",
+    "flow_iat_std",
+    "syn_flag_count",
+    "ack_flag_count",
+    "rst_flag_count",
+    "fin_flag_count",
+    "active_mean",
+    "active_std",
+    "idle_mean",
+    "idle_std",
+    "total_fwd_packets",
+    "total_backward_packets",
+    "down_up_ratio",
+    "fwd_packets_per_s",
+    "bwd_packets_per_s",
 ]
 
 FEATURE_SCHEMA_VERSION = 1
@@ -195,39 +196,43 @@ def compute_features(
 ) -> Dict[str, float]:
     """
     Compute 20 features from a list of packet records in a flow window.
-    window_context: optional list of (ts, src_ip, src_port, dst_port) over sliding window for context-aware entropy.
+    Unidirectional: total_backward_packets, bwd_packets_per_s, down_up_ratio = 0.
+    window_context is unused in the new schema but kept for API compatibility.
     """
     n = len(records)
     if n == 0:
         return {name: 0.0 for name in FEATURE_NAMES}
-    use_context = window_context is not None and len(window_context) > 0
 
     total_bytes = sum(r.size for r in records)
     t_min = min(r.ts for r in records)
     t_max = max(r.ts for r in records)
     flow_duration_sec = max(t_max - t_min, 1e-9)
 
-    # 1. PPS, 2. BPS, 3. avg pkt size, 4. flow duration
     pps = n / flow_duration_sec
     bps = total_bytes / flow_duration_sec
     avg_pkt_size = total_bytes / n
     flow_duration = flow_duration_sec * 1000.0  # ms
 
-    # 5–7. Protocol ratios, 8. protocol entropy
-    proto_counts: Dict[int, int] = collections.defaultdict(int)
-    for r in records:
-        proto_counts[r.protocol] += 1
-    tcp_ratio = _ratio(proto_counts.get(6, 0), n)
-    udp_ratio = _ratio(proto_counts.get(17, 0), n)
-    icmp_ratio = _ratio(proto_counts.get(1, 0), n)
-    protocol_entropy = _entropy(dict(proto_counts), n)
+    # Welford online variance for packet length
+    size_sum = 0.0
+    size_M2 = 0.0
+    for i, r in enumerate(records):
+        sz = float(r.size)
+        count = i + 1
+        if count == 1:
+            size_sum = sz
+            size_M2 = 0.0
+        else:
+            mean_old = size_sum / (count - 1)
+            size_sum += sz
+            mean_new = size_sum / count
+            size_M2 += (sz - mean_old) * (sz - mean_new)
+    packet_length_variance = (size_M2 / (n - 1)) if n > 1 else 0.0
 
-    # 9–12. TCP flag ratios, 13. TCP flags entropy
+    # TCP flag counts (raw)
     syn = ack = rst = fin = 0
-    flag_counts: Dict[int, int] = collections.defaultdict(int)
     for r in records:
         if r.protocol == 6:
-            flag_counts[r.tcp_flags] += 1
             if r.tcp_flags & 2:
                 syn += 1
             if r.tcp_flags & 16:
@@ -236,44 +241,8 @@ def compute_features(
                 rst += 1
             if r.tcp_flags & 1:
                 fin += 1
-    tcp_count = sum(c for f, c in flag_counts.items() if f != 0) or proto_counts.get(6, 0)
-    if tcp_count == 0:
-        tcp_count = 1
-    syn_ratio = _ratio(syn, n)
-    ack_ratio = _ratio(ack, n)
-    rst_ratio = _ratio(rst, n)
-    fin_ratio = _ratio(fin, n)
-    tcp_flags_entropy = _entropy(dict(flag_counts), sum(flag_counts.values()) or 1)
 
-    # 14–17. Unique src IPs and entropies: over sliding window context if provided, else per-flow
-    if use_context:
-        ctx_n = len(window_context)
-        unique_src_ips = len(set(e[1] for e in window_context))
-        src_ip_counts = collections.defaultdict(int)
-        src_port_counts = collections.defaultdict(int)
-        dst_port_counts = collections.defaultdict(int)
-        for _, src_ip, src_port, dst_port in window_context:
-            src_ip_counts[src_ip] += 1
-            src_port_counts[src_port] += 1
-            dst_port_counts[dst_port] += 1
-        src_ip_entropy = _entropy(dict(src_ip_counts), ctx_n)
-        src_port_entropy = _entropy(dict(src_port_counts), ctx_n)
-        dst_port_entropy = _entropy(dict(dst_port_counts), ctx_n)
-    else:
-        unique_src_ips = len(set(r.src_ip for r in records))
-        src_ip_counts = collections.defaultdict(int)
-        for r in records:
-            src_ip_counts[r.src_ip] += 1
-        src_ip_entropy = _entropy(dict(src_ip_counts), n)
-        src_port_counts = collections.defaultdict(int)
-        dst_port_counts = collections.defaultdict(int)
-        for r in records:
-            src_port_counts[r.src_port] += 1
-            dst_port_counts[r.dst_port] += 1
-        src_port_entropy = _entropy(dict(src_port_counts), n)
-        dst_port_entropy = _entropy(dict(dst_port_counts), n)
-
-    # 18. Inter-arrival mean, 19. Inter-arrival variance (vectorized when numpy available)
+    # Inter-arrival mean and variance (then flow_iat_std = sqrt(variance))
     if n >= 2:
         sorted_ts = sorted(r.ts for r in records)
         inter_arrivals = [sorted_ts[i + 1] - sorted_ts[i] for i in range(len(sorted_ts) - 1)]
@@ -281,57 +250,38 @@ def compute_features(
             import numpy as _np
             _arr = _np.array(inter_arrivals, dtype=_np.float64)
             mean_ia = float(_np.mean(_arr))
-            var_ia = float(_np.var(_arr))
+            var_ia = float(_np.var(_arr, ddof=1))
         except Exception:
             mean_ia = sum(inter_arrivals) / len(inter_arrivals)
-            var_ia = sum((x - mean_ia) ** 2 for x in inter_arrivals) / len(inter_arrivals)
+            var_ia = sum((x - mean_ia) ** 2 for x in inter_arrivals) / max(len(inter_arrivals) - 1, 1)
     else:
         mean_ia = 0.0
         var_ia = 0.0
     inter_arrival_mean = mean_ia * 1000.0  # ms
-    inter_arrival_variance = var_ia * 1e6  # scale for stability
-
-    # 20. Packet count variance
-    num_buckets = min(10, max(1, n))
-    if n > 0:
-        duration = t_max - t_min
-        bucket_size = (duration / num_buckets) if duration > 0 else 1e-9
-        counts_per_bucket = [0] * num_buckets
-        for r in records:
-            idx = min(int((r.ts - t_min) / bucket_size), num_buckets - 1) if bucket_size > 0 else 0
-            idx = max(0, idx)
-            counts_per_bucket[idx] += 1
-        try:
-            import numpy as _np
-            _c = _np.array(counts_per_bucket, dtype=_np.float64)
-            packet_count_variance = float(_np.var(_c))
-        except Exception:
-            mean_c = sum(counts_per_bucket) / num_buckets
-            packet_count_variance = sum((c - mean_c) ** 2 for c in counts_per_bucket) / num_buckets
-    else:
-        packet_count_variance = 0.0
+    inter_arrival_variance = var_ia * 1e6  # scale for stability (match C++)
+    flow_iat_std = math.sqrt(inter_arrival_variance)
 
     raw = {
-        "pps": pps,
-        "bps": bps,
-        "avg_pkt_size": avg_pkt_size,
+        "flow_packets_per_s": pps,
+        "flow_bytes_per_s": bps,
         "flow_duration": flow_duration,
-        "tcp_ratio": tcp_ratio,
-        "udp_ratio": udp_ratio,
-        "icmp_ratio": icmp_ratio,
-        "protocol_entropy": protocol_entropy,
-        "syn_ratio": syn_ratio,
-        "ack_ratio": ack_ratio,
-        "rst_ratio": rst_ratio,
-        "fin_ratio": fin_ratio,
-        "tcp_flags_entropy": tcp_flags_entropy,
-        "unique_src_ips": float(unique_src_ips),
-        "src_ip_entropy": src_ip_entropy,
-        "src_port_entropy": src_port_entropy,
-        "dst_port_entropy": dst_port_entropy,
-        "inter_arrival_mean": inter_arrival_mean,
-        "inter_arrival_variance": inter_arrival_variance,
-        "packet_count_variance": packet_count_variance,
+        "avg_packet_size": avg_pkt_size,
+        "packet_length_variance": packet_length_variance,
+        "flow_iat_mean": inter_arrival_mean,
+        "flow_iat_std": flow_iat_std,
+        "syn_flag_count": float(syn),
+        "ack_flag_count": float(ack),
+        "rst_flag_count": float(rst),
+        "fin_flag_count": float(fin),
+        "active_mean": 0.0,
+        "active_std": 0.0,
+        "idle_mean": 0.0,
+        "idle_std": 0.0,
+        "total_fwd_packets": float(n),
+        "total_backward_packets": 0.0,
+        "down_up_ratio": 0.0,
+        "fwd_packets_per_s": pps,
+        "bwd_packets_per_s": 0.0,
     }
     return _sanitize_features(raw)
 
