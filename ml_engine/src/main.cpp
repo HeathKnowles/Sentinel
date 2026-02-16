@@ -8,6 +8,8 @@
 #include <iomanip>
 #include <csignal>
 #include <cstring>
+#include <array>
+#include <vector>
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <chrono>
@@ -53,6 +55,12 @@ Config load_config(const std::string& config_path) {
             std::size_t end = line.find_last_of("\"");
             if (start != std::string::npos && end != std::string::npos && end > start) {
                 config.normalizer_path = line.substr(start, end - start);
+            }
+        } else if (line.find("\"feature_order_path\"") != std::string::npos) {
+            std::size_t start = line.find(": \"") + 3;
+            std::size_t end = line.find_last_of("\"");
+            if (start != std::string::npos && end != std::string::npos && end > start) {
+                config.feature_order_path = line.substr(start, end - start);
             }
         } else if (line.find("\"log_path\"") != std::string::npos) {
             std::size_t start = line.find(": \"") + 3;
@@ -102,6 +110,87 @@ void ensure_log_dir(const std::string& log_path) {
         std::string dir = log_path.substr(0, last_slash);
         mkdir(dir.c_str(), 0755);  // Ignore errors if already exists
     }
+}
+
+// Validate feature order from feature_order.json
+bool validate_feature_order(const std::string& feature_order_path) {
+    // Expected feature order (must match L1Output comment in types.hpp)
+    const std::array<std::string, NUM_FEATURES> expected_features = {{
+        "flow_packets_per_s", "flow_bytes_per_s", "flow_duration", "avg_packet_size",
+        "packet_length_variance", "flow_iat_mean", "flow_iat_std",
+        "syn_flag_count", "ack_flag_count", "rst_flag_count", "fin_flag_count",
+        "active_mean", "active_std", "idle_mean", "idle_std",
+        "total_fwd_packets", "total_backward_packets", "down_up_ratio",
+        "fwd_packets_per_s", "bwd_packets_per_s"
+    }};
+    
+    std::ifstream file(feature_order_path);
+    if (!file.is_open()) {
+        std::cerr << "Warning: Could not open feature order file: " << feature_order_path << std::endl;
+        std::cerr << "         Assuming feature order is correct" << std::endl;
+        return true;  // Non-fatal, assume correct
+    }
+    
+    // Simple JSON array parser
+    std::string content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    
+    // Extract feature names from JSON array
+    std::vector<std::string> features;
+    std::size_t start = content.find('[');
+    std::size_t end = content.find(']');
+    
+    if (start == std::string::npos || end == std::string::npos) {
+        std::cerr << "Error: Invalid JSON format in " << feature_order_path << std::endl;
+        return false;
+    }
+    
+    std::string array_content = content.substr(start + 1, end - start - 1);
+    std::size_t pos = 0;
+    
+    while (pos < array_content.size()) {
+        std::size_t quote1 = array_content.find('\"', pos);
+        if (quote1 == std::string::npos) break;
+        
+        std::size_t quote2 = array_content.find('\"', quote1 + 1);
+        if (quote2 == std::string::npos) break;
+        
+        std::string feature = array_content.substr(quote1 + 1, quote2 - quote1 - 1);
+        features.push_back(feature);
+        pos = quote2 + 1;
+    }
+    
+    // Validate feature count
+    if (features.size() != NUM_FEATURES) {
+        std::cerr << "Error: Feature count mismatch. Expected " << NUM_FEATURES 
+                  << ", got " << features.size() << std::endl;
+        return false;
+    }
+    
+    // Validate feature order
+    bool order_correct = true;
+    for (std::size_t i = 0; i < NUM_FEATURES; ++i) {
+        if (features[i] != expected_features[i]) {
+            std::cerr << "Error: Feature order mismatch at index " << i << std::endl;
+            std::cerr << "  Expected: " << expected_features[i] << std::endl;
+            std::cerr << "  Got:      " << features[i] << std::endl;
+            order_correct = false;
+        }
+    }
+    
+    if (!order_correct) {
+        std::cerr << "\nExpected feature order:" << std::endl;
+        for (std::size_t i = 0; i < NUM_FEATURES; ++i) {
+            std::cerr << "  [" << i << "] " << expected_features[i] << std::endl;
+        }
+        std::cerr << "\nActual feature order:" << std::endl;
+        for (std::size_t i = 0; i < NUM_FEATURES; ++i) {
+            std::cerr << "  [" << i << "] " << features[i] << std::endl;
+        }
+        return false;
+    }
+    
+    std::cout << "Feature order validated: " << feature_order_path << std::endl;
+    return true;
 }
 
 // Logger class
@@ -196,6 +285,12 @@ int main(int argc, char** argv) {
     std::cout << "  Model: " << config.model_path << std::endl;
     std::cout << "  Normalizer: " << config.normalizer_path << std::endl;
     std::cout << "  Confidence threshold: " << config.confidence_threshold << std::endl;
+    
+    // Validate feature order
+    if (!validate_feature_order(config.feature_order_path)) {
+        std::cerr << "Feature order validation failed" << std::endl;
+        return 1;
+    }
     
     // Initialize classifier
     Classifier classifier;

@@ -51,6 +51,7 @@ struct Verdict {
 struct Config {
     std::string model_path = "ml_engine/models/model.onnx";
     std::string normalizer_path = "ml_engine/models/normalizer.json";
+    std::string feature_order_path = "ml_engine/feature_order.json";
     std::string log_path = "ml_engine/logs/verdicts.jsonl";
     std::string bpf_map_path = "/sys/fs/bpf/xdp/globals/ip_rules_map";
     
