@@ -1,5 +1,6 @@
 #include <sdn_control/mitigation_cache.hpp>
 #include <algorithm>
+#include <vector>
 
 namespace sdn_control {
 
