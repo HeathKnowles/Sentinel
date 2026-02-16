@@ -1,0 +1,1 @@
+["flow_packets_per_s", "flow_bytes_per_s", "flow_duration", "avg_packet_size", "packet_length_variance", "flow_iat_mean", "flow_iat_std", "syn_flag_count", "ack_flag_count", "rst_flag_count", "fin_flag_count", "active_mean", "active_std", "idle_mean", "idle_std", "total_fwd_packets", "total_backward_packets", "down_up_ratio", "fwd_packets_per_s", "bwd_packets_per_s"]
