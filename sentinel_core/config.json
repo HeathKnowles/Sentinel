@@ -1,5 +1,5 @@
 {
-  "interface": "any",
+  "interface": "lo",
   "enable_xdp": false,
   "enable_sdn": false,
   

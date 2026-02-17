@@ -162,7 +162,29 @@ int PacketCapture::run_batch(PacketBatch* batch, int timeout_ms) {
     pfd.fd = fd_;
     pfd.events = POLLIN;
     int r = poll(&pfd, 1, timeout_ms);
-    if (r <= 0) return r;
+    if (r < 0) {
+        static int err_count = 0;
+        if (++err_count < 5) {
+            std::fprintf(stderr, "[L1 DEBUG] poll() error: %s\n", strerror(errno));
+        }
+        return r;
+    }
+    if (r == 0) {
+        static int timeout_count = 0;
+        if (++timeout_count == 100) {
+            std::fprintf(stderr, "[L1 DEBUG] 100 poll timeouts - no packets arriving\n");
+            timeout_count = 0;
+        }
+        return 0;
+    }
+    
+    // Poll returned packets available
+    static bool first_packet = true;
+    if (first_packet) {
+        std::fprintf(stderr, "[L1 DEBUG] First packet batch available!\n");
+        first_packet = false;
+    }
+    
     unsigned int total_in_blocks = 0;
     for (unsigned int b = 0; b < block_nr_ && batch->count < PacketBatch::MAX_BATCH; ++b) {
         char* block_start = static_cast<char*>(ring_) + static_cast<std::size_t>(b) * block_size_;
