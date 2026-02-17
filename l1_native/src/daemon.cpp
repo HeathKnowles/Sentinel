@@ -12,7 +12,8 @@ Daemon::Daemon(const DaemonConfig& config)
     }
     std::size_t flows_per_shard = config_.max_flows / static_cast<std::size_t>(n);
     if (flows_per_shard == 0) flows_per_shard = config_.max_flows;
-    const uint16_t fanout_id = 1;
+    // Only use fanout for multi-threaded capture
+    const uint16_t fanout_id = (n > 1) ? 1 : 0;
     workers_.reserve(n);
     for (unsigned int i = 0; i < n; ++i) {
         WorkerConfig wc;

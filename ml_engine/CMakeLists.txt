@@ -59,6 +59,44 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   endif()
 endif()
 
+# Build both library and executable
+set(ML_ENGINE_LIB_SRC
+  src/types.cpp
+  src/normalizer.cpp
+  src/onnx_inference.cpp
+  src/classifier.cpp
+  src/ebpf_controller.cpp
+)
+
+# Build static library (for sentinel_core integration)
+add_library(ml_engine_lib STATIC ${ML_ENGINE_LIB_SRC})
+
+target_include_directories(ml_engine_lib PUBLIC 
+  ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+if(HAVE_ONNXRUNTIME)
+  target_include_directories(ml_engine_lib PRIVATE ${ONNXRUNTIME_INCLUDE})
+  target_compile_definitions(ml_engine_lib PUBLIC HAVE_ONNXRUNTIME)
+endif()
+
+if(HAVE_LIBBPF)
+  target_include_directories(ml_engine_lib PRIVATE ${LIBBPF_INCLUDE})
+  target_compile_definitions(ml_engine_lib PUBLIC HAVE_LIBBPF)
+endif()
+
+target_compile_options(ml_engine_lib PRIVATE ${ML_WARNINGS} $<$<CONFIG:Release>:${ML_RELEASE_FLAGS}>)
+
+target_link_libraries(ml_engine_lib PUBLIC Threads::Threads)
+
+if(HAVE_ONNXRUNTIME)
+  target_link_libraries(ml_engine_lib PUBLIC ${ONNXRUNTIME_LIB})
+endif()
+
+if(HAVE_LIBBPF)
+  target_link_libraries(ml_engine_lib PUBLIC ${LIBBPF_LIB})
+endif()
+
 # Build executable
 add_executable(ml_engine ${ML_ENGINE_SRC})
 

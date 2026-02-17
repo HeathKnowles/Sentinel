@@ -3,6 +3,7 @@
 #if defined(__linux__)
 #include <cerrno>
 #include <cstring>
+#include <cstdio>
 #include <poll.h>
 #include <sys/mman.h>
 #include <sys/socket.h>
@@ -67,9 +68,13 @@ bool PacketCapture::init(const char* iface, unsigned int block_size_kb,
                          uint16_t fanout_id) {
     if (fd_ >= 0) return false;
     int fd = socket(AF_PACKET, SOCK_RAW, htons(ETH_P_ALL));
-    if (fd < 0) return false;
+    if (fd < 0) {
+        std::fprintf(stderr, "[L1 ERROR] Failed to create AF_PACKET socket: %s\n", strerror(errno));
+        return false;
+    }
     int v = TPACKET_V3;
     if (setsockopt(fd, SOL_PACKET, PACKET_VERSION, &v, sizeof(v)) != 0) {
+        std::fprintf(stderr, "[L1 ERROR] Failed to set PACKET_VERSION: %s\n", strerror(errno));
         close(fd);
         return false;
     }
@@ -82,38 +87,59 @@ bool PacketCapture::init(const char* iface, unsigned int block_size_kb,
     req.tp_frame_nr = (block_size * block_nr) / frame_size;
     req.tp_retire_blk_tov = 100;
     if (setsockopt(fd, SOL_PACKET, PACKET_RX_RING, &req, sizeof(req)) != 0) {
+        std::fprintf(stderr, "[L1 ERROR] Failed to set PACKET_RX_RING: %s\n", strerror(errno));
         close(fd);
         return false;
     }
     std::size_t ring_len = static_cast<std::size_t>(block_size) * block_nr;
     void* ring = mmap(nullptr, ring_len, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (ring == MAP_FAILED) {
+        std::fprintf(stderr, "[L1 ERROR] Failed to mmap RX ring: %s\n", strerror(errno));
         close(fd);
         return false;
     }
     if (fanout_id != 0) {
+        std::fprintf(stderr, "Configuring PACKET_FANOUT: id=%u\n", fanout_id);
         struct fanout_args fa;
         std::memset(&fa, 0, sizeof(fa));
         fa.type_flags = PACKET_FANOUT_CPU;
         fa.id = fanout_id;
         fa.max_num_members = 256;
         if (setsockopt(fd, SOL_PACKET, PACKET_FANOUT, &fa, sizeof(fa)) != 0) {
+            std::fprintf(stderr, "[L1 ERROR] Failed to set PACKET_FANOUT: %s\n", strerror(errno));
             munmap(ring, ring_len);
             close(fd);
             return false;
         }
+    } else {
+        std::fprintf(stderr, "PACKET_FANOUT disabled (single thread mode)\n");
     }
+    
+    // Enable promiscuous mode
+    struct packet_mreq mr;
+    std::memset(&mr, 0, sizeof(mr));
+    mr.mr_ifindex = if_nametoindex(iface);
+    mr.mr_type = PACKET_MR_PROMISC;
+    if (setsockopt(fd, SOL_PACKET, PACKET_ADD_MEMBERSHIP, &mr, sizeof(mr)) != 0) {
+        std::fprintf(stderr, "[L1 WARN] Failed to enable promiscuous mode: %s\n", strerror(errno));
+        // Continue anyway - might work without it
+    } else {
+        std::fprintf(stderr, "Promiscuous mode enabled\n");
+    }
+    
     struct sockaddr_ll sll;
     std::memset(&sll, 0, sizeof(sll));
     sll.sll_family = AF_PACKET;
     sll.sll_ifindex = if_nametoindex(iface);
     sll.sll_protocol = htons(ETH_P_ALL);
     if (sll.sll_ifindex == 0) {
+        std::fprintf(stderr, "[L1 ERROR] Interface '%s' not found\n", iface);
         munmap(ring, ring_len);
         close(fd);
         return false;
     }
     if (bind(fd, reinterpret_cast<struct sockaddr*>(&sll), sizeof(sll)) != 0) {
+        std::fprintf(stderr, "[L1 ERROR] Failed to bind to interface '%s': %s\n", iface, strerror(errno));
         munmap(ring, ring_len);
         close(fd);
         return false;
