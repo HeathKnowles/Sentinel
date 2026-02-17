@@ -1,0 +1,197 @@
+╔══════════════════════════════════════════════════════════════════════════╗
+║                   SENTINEL DDOS DETECTION SYSTEM                         ║
+║                         Quick Reference Card                             ║
+╚══════════════════════════════════════════════════════════════════════════╝
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ SYSTEM START/STOP                                                        │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Start System:        sudo ./start_sentinel.sh start
+  Stop System:         sudo ./start_sentinel.sh stop
+  Restart:             sudo ./start_sentinel.sh restart
+  Check Status:        sudo ./start_sentinel.sh status
+  View Logs:           ./start_sentinel.sh logs [proxy|l1|ml|sdn|all]
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ ARCHITECTURE                                                             │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  L0: XDP Proxy        → Drops floods at NIC (<1μs)
+      proxy/xdp_flood_filter.c + controller.py
+      
+  L1: Feature Extract  → 20 features per flow (5M flows/sec)
+      l1_native/build/l1_daemon
+      
+  L2: ML Inference     → ONNX Random Forest (100K inferences/sec)
+      ml_engine/build/ml_engine
+      
+  L3: SDN Control      → OpenDaylight integration (10K rules/sec)
+      sdncontrol/build/sdn_control
+
+  Pipeline: XDP → l1_native → ml_engine → sdn_control → OpenDaylight
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ CONFIGURATION FILES                                                      │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Main Config:         sentinel_config.json      (unified settings)
+  ML Config:           ml_engine/config.json     (model, thresholds)
+  SDN Config:          sdncontrol/config.json    (ODL endpoint)
+  
+  Key Settings:
+    • interface:                "eth0"
+    • confidence_threshold:     0.8
+    • block_threshold:          0.9
+    • rate_limit_threshold:     0.75
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ DATA FLOW                                                                │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  L1Output (93 bytes):  src_ip, dst_ip, ports, protocol, features[20]
+  Verdict (41 bytes):   src_ip, dst_ip, ports, is_malicious, confidence
+  
+  Feature Vector (20 floats):
+    [0] flow_packets_per_s      [10] fin_flag_count
+    [1] flow_bytes_per_s        [11] active_mean
+    [2] flow_duration           [12] active_std
+    [3] avg_packet_size         [13] idle_mean
+    [4] packet_length_variance  [14] idle_std
+    [5] flow_iat_mean           [15] total_fwd_packets
+    [6] flow_iat_std            [16] total_backward_packets
+    [7] syn_flag_count          [17] down_up_ratio
+    [8] ack_flag_count          [18] fwd_packets_per_s
+    [9] rst_flag_count          [19] bwd_packets_per_s
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ MANUAL PIPELINE (DEVELOPMENT)                                            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  # Full Pipeline
+  sudo l1_native/build/l1_daemon -i eth0 --mode af_xdp | \
+    ml_engine/build/ml_engine --output-verdicts | \
+    sdncontrol/build/sdn_control
+
+  # Standalone ML (no SDN)
+  sudo l1_native/build/l1_daemon -i eth0 | \
+    ml_engine/build/ml_engine --config ml_engine/config.json
+
+  # XDP Proxy Only
+  cd proxy && sudo python3 controller.py -i eth0 -m 2
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ OPERATING MODES                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Mode 1: Full Pipeline    - XDP + L1 + ML + SDN (production)
+  Mode 2: Standalone eBPF  - XDP + L1 + ML (no SDN controller)
+  Mode 3: Detection Only   - L1 + ML (logging only, no blocking)
+
+  Switch Modes: Edit sentinel_config.json
+    • sdn_control.enabled: true/false
+    • ml_engine.enable_ebpf: true/false
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ MONITORING                                                               │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Real-Time Logs:
+    tail -f logs/proxy.log        # XDP statistics
+    tail -f logs/l1_native.log    # Feature extraction
+    tail -f logs/ml_engine.log    # ML inference
+    tail -f logs/sdn_control.log  # SDN decisions
+
+  Structured Logs (JSONL):
+    ml_engine/logs/verdicts.jsonl      # All verdicts
+    sdncontrol/logs/decisions.jsonl    # Mitigation decisions
+
+  System Status:
+    sudo ./start_sentinel.sh status
+    ps aux | grep -E "l1_daemon|ml_engine|sdn_control"
+    
+┌──────────────────────────────────────────────────────────────────────────┐
+│ TROUBLESHOOTING                                                          │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  XDP Fails:
+    ✓ Check: sudo, BCC installed, kernel 5.x+
+    ✓ Fix: sudo apt install python3-bpfcc
+
+  l1_native Crashes:
+    ✓ Check: Interface exists, root access
+    ✓ Fix: Use --mode af_packet instead of af_xdp
+
+  ml_engine Fails:
+    ✓ Check: model.onnx exists, onnxruntime installed
+    ✓ Fix: Place model in ml_engine/models/
+
+  sdn_control Fails:
+    ✓ Check: OpenDaylight running, credentials correct
+    ✓ Fix: Update odl_host in sdncontrol/config.json
+
+  No Detections:
+    ✓ Check: Traffic flowing, model loaded
+    ✓ Fix: Lower confidence_threshold to 0.5
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ BUILD COMMANDS                                                           │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  # l1_native
+  cd l1_native && mkdir -p build && cd build
+  cmake -DCMAKE_BUILD_TYPE=RelWithDebInfo .. && cmake --build . -j
+  
+  # ml_engine
+  cd ml_engine && mkdir -p build && cd build
+  cmake -DCMAKE_BUILD_TYPE=Release .. && make -j$(nproc)
+  
+  # sdn_control
+  cd sdncontrol && mkdir -p build && cd build
+  cmake -DCMAKE_BUILD_TYPE=Release .. && make -j$(nproc)
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ VALIDATION                                                               │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Pre-Flight Check:    ./validate_integration.sh
+  
+  Checks:
+    ✓ All binaries built
+    ✓ Configuration files present
+    ✓ ML artifacts exist
+    ✓ Data structures match
+    ✓ Dependencies installed
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ PERFORMANCE TARGETS                                                      │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  Throughput:
+    • XDP Filter:    10+ Gbps
+    • l1_native:     5M+ flows/sec
+    • ml_engine:     100K+ inferences/sec
+    • sdn_control:   10K+ rules/sec
+
+  Latency:
+    • XDP:           <1μs
+    • l1_native:     ~10μs per flow
+    • ml_engine:     ~100μs per batch
+    • sdn_control:   ~1ms per rule
+    • Total:         <2ms end-to-end
+
+┌──────────────────────────────────────────────────────────────────────────┐
+│ DOCUMENTATION                                                            │
+└──────────────────────────────────────────────────────────────────────────┘
+
+  INTEGRATION.md              - Complete integration guide
+  INTEGRATION_SUMMARY.md      - Integration status & examples
+  README.md                   - System overview
+  proxy/README.md             - XDP filter details
+  l1_native/README.md         - Feature extraction
+  ml_engine/README.md         - ML inference
+  sdncontrol/README.md        - SDN control
+
+╔══════════════════════════════════════════════════════════════════════════╗
+║  Ready to Deploy! Run: sudo ./start_sentinel.sh start                   ║
+╚══════════════════════════════════════════════════════════════════════════╝

@@ -63,11 +63,11 @@ void* FlowTable::alloc_region(std::size_t size, bool& used_numa) {
             return p;
         }
 #endif
-        void* p = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-        if (p != MAP_FAILED) {
-            madvise(p, aligned, MADV_HUGEPAGE);
+        void* p2 = mmap(nullptr, aligned, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (p2 != MAP_FAILED) {
+            madvise(p2, aligned, MADV_HUGEPAGE);
             huge_page_status_ = 2;
-            return p;
+            return p2;
         }
         huge_page_status_ = 0;
         return nullptr;

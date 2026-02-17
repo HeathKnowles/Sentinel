@@ -1,0 +1,202 @@
+                    SENTINEL DDOS DETECTION SYSTEM
+                    ===============================
+                         Complete Integration
+                         
+═══════════════════════════════════════════════════════════════════════════
+
+                         INCOMING NETWORK TRAFFIC
+                                    │
+                                    ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │                    LAYER 0: XDP/eBPF PROXY                    │
+    │                 (proxy/xdp_flood_filter.c)                    │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • Kernel-space packet processing                             │
+    │  • Stateless flood detection                                  │
+    │  • Per-CPU lockless eBPF maps                                 │
+    │  • SYN/UDP/ICMP flood thresholds                             │
+    │                                                               │
+    │  Performance: <1μs latency, 10+ Gbps                         │
+    │  Mode: BLACKLIST (drops malicious IPs)                       │
+    └─────────────────┬─────────────────────────────────────────────┘
+                      │
+                      │ ✓ Obvious floods DROPPED
+                      │ ✓ Clean traffic PASSED
+                      ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │               LAYER 1: FEATURE EXTRACTION                     │
+    │               (l1_native/build/l1_daemon)                     │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • C++ high-performance daemon                                │
+    │  • AF_XDP zero-copy packet capture                           │
+    │  • Robin Hood hash flow table (5M+ flows)                    │
+    │  • Welford's algorithm for variance                          │
+    │  • 5-tuple flow aggregation                                  │
+    │                                                               │
+    │  Computes 20 Features:                                       │
+    │    - Packet rates (pps, bps)                                 │
+    │    - Statistical features (mean, std, variance)              │
+    │    - TCP flags (SYN, ACK, RST, FIN)                         │
+    │    - Timing (IAT, active/idle periods)                       │
+    │                                                               │
+    │  Output: L1Output struct (93 bytes)                          │
+    │    {src_ip, dst_ip, ports, proto, features[20]}             │
+    │                                                               │
+    │  Performance: 5M+ flows/sec, ~10μs/flow                      │
+    └─────────────────┬─────────────────────────────────────────────┘
+                      │
+                      │ Binary Stream (stdout)
+                      │ Unix Pipe: 93-byte records
+                      ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │                 LAYER 2: ML INFERENCE                         │
+    │               (ml_engine/build/ml_engine)                     │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • C++ ONNX Runtime integration                              │
+    │  • Random Forest classifier                                   │
+    │  • Min-max feature normalization                             │
+    │  • Batch processing (64 flows)                               │
+    │                                                               │
+    │  Input: L1Output from stdin                                  │
+    │  Model: ml_engine/models/model.onnx                          │
+    │  Normalizer: ml_engine/models/normalizer.json                │
+    │                                                               │
+    │  Classification:                                             │
+    │    confidence ≥ 0.8 → is_malicious = true                   │
+    │    confidence < 0.8 → is_malicious = false                  │
+    │                                                               │
+    │  Output: Verdict struct (41 bytes)                           │
+    │    {src_ip, dst_ip, ports, is_malicious, confidence}        │
+    │                                                               │
+    │  Modes:                                                      │
+    │    --output-verdicts   → stdout (for SDN pipeline)          │
+    │    (default)           → eBPF blacklist updates             │
+    │                                                               │
+    │  Performance: 100K+ inferences/sec, ~100μs/batch             │
+    └─────────────────┬─────────────────────────────────────────────┘
+                      │
+                      │ Binary Stream (stdout)
+                      │ Unix Pipe: 41-byte Verdicts
+                      ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │                LAYER 3: SDN CONTROL                           │
+    │             (sdncontrol/build/sdn_control)                    │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • C++ OpenDaylight REST client                              │
+    │  • Policy engine with confidence thresholds                  │
+    │  • Adaptive timeout calculation                              │
+    │  • Mitigation cache (prevent duplicates)                     │
+    │  • OpenFlow rule generation                                  │
+    │                                                               │
+    │  Input: Verdict from stdin                                   │
+    │                                                               │
+    │  Policy Decisions:                                           │
+    │    confidence ≥ 0.9  → BLOCK_FLOW or BLOCK_SOURCE_IP        │
+    │    confidence ≥ 0.75 → RATE_LIMIT                           │
+    │    confidence < 0.75 → NO_ACTION (avoid false positives)    │
+    │                                                               │
+    │  Adaptive Timeouts:                                          │
+    │    - Increases for repeat attackers                          │
+    │    - Decreases for false positives                           │
+    │    - Range: 60s to 3600s                                     │
+    │                                                               │
+    │  Output: OpenFlow rules via REST API                         │
+    │                                                               │
+    │  Performance: 10K+ rules/sec, ~1ms/rule                      │
+    └─────────────────┬─────────────────────────────────────────────┘
+                      │
+                      │ HTTP REST API (JSON)
+                      │ libcurl POST/PUT/DELETE
+                      ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │             OPENDAYLIGHT SDN CONTROLLER                       │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • Manages OpenFlow switches                                 │
+    │  • Flow table management                                     │
+    │  • REST API endpoint (port 8181)                            │
+    │  • Distributes rules across network                          │
+    └─────────────────┬─────────────────────────────────────────────┘
+                      │
+                      │ OpenFlow Protocol
+                      ▼
+    ┌───────────────────────────────────────────────────────────────┐
+    │              SDN SWITCHES / OPEN VSWITCH                      │
+    ├───────────────────────────────────────────────────────────────┤
+    │  • Enforces DROP rules                                       │
+    │  • Enforces RATE_LIMIT (via meters)                         │
+    │  • Network-wide mitigation                                   │
+    │  • Protects downstream infrastructure                        │
+    └───────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════
+
+                          INTEGRATION POINTS
+                          
+    Point A: XDP → l1_native
+        Interface: Network packets on eth0
+        Integration: XDP filters packets, l1_native captures survivors
+        
+    Point B: l1_native → ml_engine  
+        Interface: Unix pipe (stdout → stdin)
+        Format: Binary L1Output structs (93 bytes each)
+        Data: {src_ip, dst_ip, ports, protocol, features[20]}
+        
+    Point C: ml_engine → sdn_control
+        Interface: Unix pipe (stdout → stdin)
+        Format: Binary Verdict structs (41 bytes each)
+        Data: {src_ip, dst_ip, ports, is_malicious, confidence, ...}
+        Flag: ml_engine must use --output-verdicts
+        
+    Point D: sdn_control → OpenDaylight
+        Interface: HTTP REST API
+        Format: JSON (OpenFlow rule format)
+        Library: libcurl
+        Endpoint: http://{odl_host}:8181/restconf/...
+
+═══════════════════════════════════════════════════════════════════════════
+
+                        ALTERNATIVE MODES
+                        
+    Mode 1: Full Pipeline (above)
+        XDP → l1_native → ml_engine → sdn_control → ODL
+        Use case: Production with SDN infrastructure
+        
+    Mode 2: Standalone eBPF
+        XDP → l1_native → ml_engine (eBPF updates)
+              ↑←←←←←←←←←←←←←←←←←←┘
+        Use case: Single-host protection without SDN
+        Integration: ml_engine updates XDP blacklist via BPF maps
+        
+    Mode 3: Detection Only
+        XDP (passive) → l1_native → ml_engine (log only)
+        Use case: Monitoring, tuning, no blocking
+
+═══════════════════════════════════════════════════════════════════════════
+
+                          START COMMAND
+                          
+    sudo ./start_sentinel.sh start
+    
+    This launches:
+        1. proxy/controller.py (XDP filter)
+        2. Pipeline: l1_daemon | ml_engine --output-verdicts | sdn_control
+        
+    Logs written to:
+        - logs/proxy.log
+        - logs/l1_native.log
+        - logs/ml_engine.log
+        - logs/sdn_control.log
+
+═══════════════════════════════════════════════════════════════════════════
+
+                    END-TO-END LATENCY BUDGET
+                    
+    XDP Filter:           <1 μs      (kernel space, immediate drop)
+    l1_native:           ~10 μs      (flow aggregation, feature compute)
+    ml_engine:          ~100 μs      (batch inference, 64 flows)
+    sdn_control:          ~1 ms      (rule generation, REST API)
+    ODL → Switch:       ~5-10 ms     (OpenFlow rule installation)
+    ───────────────────────────────────────────────────────────────
+    Total E2E:          ~11-16 ms    (packet → network-wide blocking)
+
+═══════════════════════════════════════════════════════════════════════════

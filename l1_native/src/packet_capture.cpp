@@ -8,6 +8,7 @@
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
+#include <arpa/inet.h>
 #include <linux/if_packet.h>
 #include <linux/if_ether.h>
 #include <net/if.h>
@@ -35,8 +36,12 @@ int PacketCapture::process_ring(int, void (*)(void*, const FlowKey*, const Packe
 #ifndef TPACKET_ALIGNMENT
 #define TPACKET_ALIGNMENT 16
 #endif
+#ifndef TPACKET_ALIGN
 #define TPACKET_ALIGN(x) (((x) + TPACKET_ALIGNMENT - 1) & ~(TPACKET_ALIGNMENT - 1))
+#endif
+#ifndef TPACKET3_HDRLEN
 #define TPACKET3_HDRLEN (TPACKET_ALIGN(sizeof(struct tpacket3_hdr)) + sizeof(struct sockaddr_ll))
+#endif
 
 PacketCapture::PacketCapture()
     : fd_(-1), ring_(nullptr), ring_len_(0), block_size_(0), block_nr_(0), metrics_(nullptr) {}

@@ -259,16 +259,22 @@ void print_stats(const Classifier& classifier, const EBPFController& ebpf) {
 int main(int argc, char** argv) {
     // Parse command line arguments
     std::string config_path = "ml_engine/config.json";
+    bool output_verdicts = false;  // Pipeline mode for SDN control
+    
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
             config_path = argv[++i];
+        } else if (std::strcmp(argv[i], "--output-verdicts") == 0) {
+            output_verdicts = true;
         } else if (std::strcmp(argv[i], "--help") == 0 || std::strcmp(argv[i], "-h") == 0) {
             std::cout << "Usage: " << argv[0] << " [OPTIONS]" << std::endl;
             std::cout << "Options:" << std::endl;
-            std::cout << "  --config PATH    Configuration file (default: ml_engine/config.json)" << std::endl;
-            std::cout << "  --help, -h        Show this help message" << std::endl;
+            std::cout << "  --config PATH         Configuration file (default: ml_engine/config.json)" << std::endl;
+            std::cout << "  --output-verdicts     Write binary Verdict structs to stdout (for SDN pipeline)" << std::endl;
+            std::cout << "  --help, -h            Show this help message" << std::endl;
             std::cout << "\nReads L1Output binary stream (93 bytes) from stdin." << std::endl;
-            std::cout << "Example: l1_daemon -i eth0 | ml_engine --config config.json" << std::endl;
+            std::cout << "Example (standalone):  l1_daemon -i eth0 | ml_engine --config config.json" << std::endl;
+            std::cout << "Example (with SDN):    l1_daemon -i eth0 | ml_engine --output-verdicts | sdn_control" << std::endl;
             return 0;
         }
     }
@@ -317,25 +323,46 @@ int main(int argc, char** argv) {
         // Log verdict
         logger.log_verdict(verdict);
         
-        // Process with eBPF controller
-        ebpf.process_verdict(verdict);
-        
-        // Console output for malicious flows
-        if (verdict.is_malicious && config.log_level >= 1) {
-            std::cout << "[DETECT] " << verdict.src_ip_str() 
-                      << " -> " << verdict.dst_ip_str()
-                      << " (confidence: " << std::fixed << std::setprecision(3) << verdict.confidence << ")"
-                      << std::endl;
+        // Process with eBPF controller (only if not in pipeline mode)
+        if (!output_verdicts) {
+            ebpf.process_verdict(verdict);
         }
         
-        // Periodic stats
+        // Output verdict to stdout for SDN pipeline (binary format)
+        if (output_verdicts) {
+            std::fwrite(&verdict, sizeof(Verdict), 1, stdout);
+            std::fflush(stdout);
+        }
+        
+        // Console output for malicious flows (to stderr in pipeline mode)
+        if (verdict.is_malicious && config.log_level >= 1) {
+            std::ostream& out = output_verdicts ? std::cerr : std::cout;
+            out << "[DETECT] " << verdict.src_ip_str() 
+                << " -> " << verdict.dst_ip_str()
+                << " (confidence: " << std::fixed << std::setprecision(3) << verdict.confidence << ")"
+                << std::endl;
+        }
+        
+        // Periodic stats (to stderr in pipeline mode)
         const auto& metrics = classifier.metrics();
         if (metrics.total_flows % 1000 == 0 && metrics.total_flows > 0) {
-            print_stats(classifier, ebpf);
+            if (output_verdicts) {
+                // In pipeline mode, only print to stderr
+                std::cerr << "[Stats] Flows: " << metrics.total_flows 
+                         << " | Malicious: " << metrics.malicious_flows << std::endl;
+            } else {
+                print_stats(classifier, ebpf);
+            }
         }
     };
     
     std::cout << "\n=== Ready to process flows ===" << std::endl;
+    if (output_verdicts) {
+        std::cout << "Pipeline mode: Writing binary verdicts to stdout for SDN control" << std::endl;
+        std::cout << "eBPF updates: DISABLED (SDN control handles blocking)" << std::endl;
+    } else {
+        std::cout << "Standalone mode: eBPF blocking " << (ebpf.is_enabled() ? "ENABLED" : "DISABLED") << std::endl;
+    }
     std::cout << "Reading from stdin (pipe from l1_daemon)..." << std::endl;
     std::cout << "Press Ctrl+C to stop\n" << std::endl;
     

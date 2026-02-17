@@ -64,7 +64,7 @@ uint32_t PolicyEngine::calculate_priority(const Verdict& verdict, MitigationActi
     return base_priority + confidence_priority + action_priority;
 }
 
-uint32_t PolicyEngine::calculate_timeout(const Verdict& verdict, MitigationAction action) {
+uint32_t PolicyEngine::calculate_timeout(const Verdict& verdict, [[maybe_unused]] MitigationAction action) {
     FlowKey key = FlowKey::from_verdict(verdict);
     return timeout_calculator_->calculate_timeout(key, verdict);
 }
