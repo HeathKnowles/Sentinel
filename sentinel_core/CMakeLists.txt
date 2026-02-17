@@ -33,6 +33,7 @@ set(SOURCES
     src/ml_pipeline.cpp
     src/sdn_controller.cpp
     src/metrics_collector.cpp
+    src/websocket_server.cpp
 )
 
 # Link against component libraries
@@ -69,6 +70,8 @@ target_link_libraries(sentinel_core
     Threads::Threads
     pthread
     dl
+    z
+    usockets
 )
 
 # Link onnxruntime if found

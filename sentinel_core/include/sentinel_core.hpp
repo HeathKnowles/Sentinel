@@ -5,6 +5,7 @@
 #include "ml_pipeline.hpp"
 #include "sdn_controller.hpp"
 #include "metrics_collector.hpp"
+#include "websocket_server.hpp"
 
 #include <atomic>
 #include <memory>
@@ -98,11 +99,13 @@ private:
     std::unique_ptr<MLPipeline> ml_pipeline_;
     std::unique_ptr<SDNController> sdn_controller_;
     std::unique_ptr<MetricsCollector> metrics_;
+    std::unique_ptr<WebSocketServer> websocket_server_;
     
     // Internal processing
     void processing_loop();
     void handle_flow_update(const FlowRecord& flow);
     void handle_ml_verdict(const MLVerdict& verdict);
+    void update_websocket_metrics();
 };
 
 } // namespace sentinel

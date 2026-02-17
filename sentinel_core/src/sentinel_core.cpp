@@ -180,7 +180,11 @@ bool SentinelCore::initialize() {
     );
     std::cout << "[INIT] ✓ ML pipeline initialized" << std::endl;
     
-    // 5. Initialize SDN controller (L3)
+    // 5. Initialize WebSocket server for real-time monitoring
+    websocket_server_ = std::make_unique<WebSocketServer>(9001);
+    std::cout << "[INIT] ✓ WebSocket server initialized on port 9001" << std::endl;
+    
+    // 6. Initialize SDN controller (L3)
     if (config_.enable_sdn) {
         SDNController::Config sdn_config;
         sdn_config.enabled = config_.enable_sdn;
@@ -218,7 +222,16 @@ bool SentinelCore::start() {
     
     std::cout << "[START] Starting components..." << std::endl;
     
-    // Start ML pipeline first (it needs to be ready for verdicts)
+    // Start WebSocket server first for monitoring
+    if (websocket_server_) {
+        if (!websocket_server_->start()) {
+            std::cerr << "[WARN] Failed to start WebSocket server" << std::endl;
+        } else {
+            std::cout << "[START] ✓ WebSocket server started" << std::endl;
+        }
+    }
+    
+    // Start ML pipeline (it needs to be ready for verdicts)
     if (!ml_pipeline_->start()) {
         std::cerr << "[ERROR] Failed to start ML pipeline" << std::endl;
         return false;
@@ -254,6 +267,12 @@ void SentinelCore::stop() {
     
     std::cout << "[STOP] Stopping components..." << std::endl;
     
+    // Stop WebSocket server first
+    if (websocket_server_) {
+        websocket_server_->stop();
+        std::cout << "[STOP] ✓ WebSocket server stopped" << std::endl;
+    }
+    
     // Stop in reverse order
     if (packet_processor_) {
         packet_processor_->stop();
@@ -281,6 +300,15 @@ void SentinelCore::handle_flow_update(const FlowRecord& flow) {
     // Send to ML pipeline for inference
     metrics_->record_flow_created();
     
+    static int flow_count = 0;
+    if (++flow_count <= 5) {
+        char src_ip[INET_ADDRSTRLEN], dst_ip[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &flow.src_ip, src_ip, INET_ADDRSTRLEN);
+        inet_ntop(AF_INET, &flow.dst_ip, dst_ip, INET_ADDRSTRLEN);
+        std::cout << "[FLOW] Sending to ML: " << src_ip << ":" << flow.src_port 
+                  << " -> " << dst_ip << ":" << flow.dst_port << std::endl;
+    }
+    
     if (ml_pipeline_) {
         ml_pipeline_->process_flow(flow);
     }
@@ -289,6 +317,16 @@ void SentinelCore::handle_flow_update(const FlowRecord& flow) {
 void SentinelCore::handle_ml_verdict(const MLVerdict& verdict) {
     // ML verdict received
     metrics_->record_ml_inference(verdict.inference_latency_us);
+    
+    static int verdict_count = 0;
+    if (++verdict_count <= 5) {
+        char src_ip[INET_ADDRSTRLEN], dst_ip[INET_ADDRSTRLEN];
+        inet_ntop(AF_INET, &verdict.src_ip, src_ip, INET_ADDRSTRLEN);
+        inet_ntop(AF_INET, &verdict.dst_ip, dst_ip, INET_ADDRSTRLEN);
+        std::cout << "[VERDICT] " << src_ip << " -> " << dst_ip 
+                  << ": malicious=" << verdict.is_malicious 
+                  << ", confidence=" << verdict.confidence << std::endl;
+    }
     
     if (verdict.is_malicious) {
         metrics_->record_attack_detected();
@@ -311,7 +349,60 @@ void SentinelCore::handle_ml_verdict(const MLVerdict& verdict) {
         if (sdn_controller_) {
             sdn_controller_->process_verdict(verdict);
         }
+        
+        // Update WebSocket with blocked IP
+        if (websocket_server_) {
+            std::string reason = "ML detected attack (confidence: " + 
+                                std::to_string(verdict.confidence) + ")";
+            websocket_server_->add_blocked_ip(verdict.src_ip, reason);
+        }
     }
+}
+
+void SentinelCore::update_websocket_metrics() {
+    if (!websocket_server_ || !running_.load()) {
+        return;
+    }
+    
+    auto stats = get_statistics();
+    
+    MetricsSnapshot snapshot;
+    snapshot.packets_per_second = 0; // TODO: Calculate rate
+    snapshot.bytes_per_second = 0; // TODO: Calculate rate
+    snapshot.total_packets = stats.packets_received;
+    snapshot.total_bytes = stats.packets_received * 1000; // Approximate
+    
+    snapshot.active_flows = stats.flows_active;
+    snapshot.flows_created = 0; // TODO: Track
+    snapshot.flows_evicted = stats.flows_evicted;
+    
+    // Protocol distribution (TODO: implement proper counting)
+    snapshot.tcp_count = 0;
+    snapshot.udp_count = 0;
+    snapshot.icmp_count = 0;
+    snapshot.other_count = 0;
+    
+    // ML stats
+    snapshot.ml_inferences = stats.ml_inferences;
+    snapshot.attacks_detected = stats.attacks_detected;
+    snapshot.avg_inference_latency_ms = stats.avg_latency_ms;
+    
+    // Mitigation counts
+    snapshot.blocked_ips = stats.attacks_detected;
+    snapshot.rate_limited_ips = 0;
+    snapshot.monitored_ips = 0;
+    snapshot.whitelisted_ips = 0;
+    
+    // System stats
+    static auto start_time = std::chrono::steady_clock::now();
+    auto uptime = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::steady_clock::now() - start_time
+    ).count();
+    snapshot.uptime_seconds = uptime;
+    snapshot.cpu_usage_percent = 0.0; // TODO: Calculate
+    snapshot.memory_usage_mb = 0; // TODO: Calculate
+    
+    websocket_server_->update_metrics(snapshot);
 }
 
 SentinelCore::Statistics SentinelCore::get_statistics() const {
@@ -357,6 +448,9 @@ void SentinelCore::print_statistics() const {
     std::cout << "  Avg latency:        " << stats.avg_latency_ms << " ms" << std::endl;
     std::cout << "SDN rules installed:  " << stats.sdn_rules_installed << std::endl;
     std::cout << "════════════════════════════════════════════" << std::endl;
+    
+    // Update WebSocket metrics periodically
+    const_cast<SentinelCore*>(this)->update_websocket_metrics();
 }
 
 } // namespace sentinel

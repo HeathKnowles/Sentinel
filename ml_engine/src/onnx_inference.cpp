@@ -17,6 +17,10 @@ struct ONNXInference::Impl {
     std::unique_ptr<Ort::Session> session;
     Ort::AllocatorWithDefaultOptions allocator;
     
+    // Store actual strings to keep them alive
+    std::vector<std::string> input_name_strings;
+    std::vector<std::string> output_name_strings;
+    // Then store pointers to those strings
     std::vector<const char*> input_names;
     std::vector<const char*> output_names;
     std::vector<int64_t> input_shape;
@@ -44,7 +48,8 @@ bool ONNXInference::load_model(const std::string& model_path, int num_threads) {
         }
         
         Ort::AllocatedStringPtr input_name = impl_->session->GetInputNameAllocated(0, impl_->allocator);
-        impl_->input_names.push_back(input_name.get());
+        impl_->input_name_strings.push_back(std::string(input_name.get()));
+        impl_->input_names.push_back(impl_->input_name_strings.back().c_str());
         
         Ort::TypeInfo type_info = impl_->session->GetInputTypeInfo(0);
         auto tensor_info = type_info.GetTensorTypeAndShapeInfo();
@@ -69,7 +74,8 @@ bool ONNXInference::load_model(const std::string& model_path, int num_threads) {
         }
         
         Ort::AllocatedStringPtr output_name = impl_->session->GetOutputNameAllocated(0, impl_->allocator);
-        impl_->output_names.push_back(output_name.get());
+        impl_->output_name_strings.push_back(std::string(output_name.get()));
+        impl_->output_names.push_back(impl_->output_name_strings.back().c_str());
         
         loaded_ = true;
         std::cout << "ONNX model loaded successfully: " << model_path << std::endl;

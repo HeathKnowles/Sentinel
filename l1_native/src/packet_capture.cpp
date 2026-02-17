@@ -85,7 +85,10 @@ bool PacketCapture::init(const char* iface, unsigned int block_size_kb,
     req.tp_block_nr = block_nr;
     req.tp_frame_size = frame_size;
     req.tp_frame_nr = (block_size * block_nr) / frame_size;
-    req.tp_retire_blk_tov = 100;
+    req.tp_retire_blk_tov = 10;  // Reduced to 10ms for faster packet delivery
+    
+    std::fprintf(stderr, "[L1 DEBUG] TPACKET_V3 config: block_size=%u, block_nr=%u, frame_size=%u, frame_nr=%u, timeout=%ums\n",
+                 block_size, block_nr, frame_size, req.tp_frame_nr, req.tp_retire_blk_tov);
     if (setsockopt(fd, SOL_PACKET, PACKET_RX_RING, &req, sizeof(req)) != 0) {
         std::fprintf(stderr, "[L1 ERROR] Failed to set PACKET_RX_RING: %s\n", strerror(errno));
         close(fd);
@@ -144,6 +147,9 @@ bool PacketCapture::init(const char* iface, unsigned int block_size_kb,
         close(fd);
         return false;
     }
+    
+    std::fprintf(stderr, "[L1 DEBUG] AF_PACKET socket bound successfully to %s (ifindex=%d)\n", iface, sll.sll_ifindex);
+    
     fd_ = fd;
     ring_ = ring;
     ring_len_ = ring_len;
@@ -180,23 +186,35 @@ int PacketCapture::run_batch(PacketBatch* batch, int timeout_ms) {
     
     // Poll returned packets available
     static bool first_packet = true;
+    static int poll_success_count = 0;
     if (first_packet) {
-        std::fprintf(stderr, "[L1 DEBUG] First packet batch available!\n");
+        std::fprintf(stderr, "[L1 DEBUG] First packet batch available (poll returned >0)!\n");
         first_packet = false;
     }
     
+    ++poll_success_count;
+    
     unsigned int total_in_blocks = 0;
+    unsigned int blocks_with_data = 0;
     for (unsigned int b = 0; b < block_nr_ && batch->count < PacketBatch::MAX_BATCH; ++b) {
         char* block_start = static_cast<char*>(ring_) + static_cast<std::size_t>(b) * block_size_;
         struct tpacket_block_desc* bd = reinterpret_cast<struct tpacket_block_desc*>(block_start);
         if ((bd->hdr.bh1.block_status & TP_STATUS_USER) == 0) continue;
+        ++blocks_with_data;
         unsigned int num_pkts = bd->hdr.bh1.num_pkts;
+        total_in_blocks += num_pkts;
+        
+        if (poll_success_count < 5) {
+            std::fprintf(stderr, "[L1 DEBUG] Block %u: status=0x%x, num_pkts=%u\n", 
+                        b, bd->hdr.bh1.block_status, num_pkts);
+        }
         total_in_blocks += num_pkts;
         unsigned int offset = bd->hdr.bh1.offset_to_first_pkt;
         for (unsigned int i = 0; i < num_pkts && batch->count < PacketBatch::MAX_BATCH; ++i) {
             struct tpacket3_hdr* hdr = reinterpret_cast<struct tpacket3_hdr*>(block_start + offset);
             unsigned int len = hdr->tp_snaplen;
-            char* data = block_start + offset + TPACKET3_HDRLEN;
+            // Use tp_mac offset to get actual packet data (Ethernet header start)
+            char* data = block_start + offset + hdr->tp_mac;
             double ts = hdr->tp_sec + hdr->tp_nsec * 1e-9;
             FlowKey key;
             PacketInfo info;
@@ -230,20 +248,54 @@ int PacketCapture::process_ring(int timeout_ms, void (*on_packet)(void* ctx, con
     struct pollfd pfd;
     pfd.fd = fd_;
     pfd.events = POLLIN;
-    if (poll(&pfd, 1, timeout_ms) <= 0) return 0;
+    
+    int r = poll(&pfd, 1, timeout_ms);
+    if (r < 0) {
+        static int err_count = 0;
+        if (++err_count < 5) {
+            std::fprintf(stderr, "[L1 DEBUG process_ring] poll() error: %s\n", strerror(errno));
+        }
+        return 0;
+    }
+    if (r == 0) {
+        static int timeout_count = 0;
+        if (++timeout_count == 100) {
+            std::fprintf(stderr, "[L1 DEBUG process_ring] 100 poll timeouts - no packets arriving\n");
+            timeout_count = 0;
+        }
+        return 0;
+    }
+    
+    // Poll returned packets available
+    static bool first_packet = true;
+    if (first_packet) {
+        std::fprintf(stderr, "[L1 DEBUG process_ring] First packet batch available (poll returned >0)!\n");
+        first_packet = false;
+    }
+    
     int processed = 0;
     unsigned int total_in_blocks = 0;
+    static int poll_success_count = 0;
+    ++poll_success_count;
+    
     for (unsigned int b = 0; b < block_nr_; ++b) {
         char* block_start = static_cast<char*>(ring_) + static_cast<std::size_t>(b) * block_size_;
         struct tpacket_block_desc* bd = reinterpret_cast<struct tpacket_block_desc*>(block_start);
         if ((bd->hdr.bh1.block_status & TP_STATUS_USER) == 0) continue;
         unsigned int num_pkts = bd->hdr.bh1.num_pkts;
         total_in_blocks += num_pkts;
+        
+        if (poll_success_count < 5) {
+            std::fprintf(stderr, "[L1 DEBUG process_ring] Block %u: status=0x%x, num_pkts=%u\n", 
+                        b, bd->hdr.bh1.block_status, num_pkts);
+        }
+        
         unsigned int offset = bd->hdr.bh1.offset_to_first_pkt;
         for (unsigned int i = 0; i < num_pkts; ++i) {
             struct tpacket3_hdr* hdr = reinterpret_cast<struct tpacket3_hdr*>(block_start + offset);
             unsigned int len = hdr->tp_snaplen;
-            const unsigned char* data = reinterpret_cast<const unsigned char*>(block_start + offset + TPACKET3_HDRLEN);
+            // Use tp_mac offset to get actual packet data (Ethernet header start)
+            const unsigned char* data = reinterpret_cast<const unsigned char*>(block_start + offset + hdr->tp_mac);
             double ts = hdr->tp_sec + hdr->tp_nsec * 1e-9;
             FlowKey key;
             PacketInfo pinfo;
@@ -256,6 +308,12 @@ int PacketCapture::process_ring(int timeout_ms, void (*on_packet)(void* ctx, con
         __sync_synchronize();
         bd->hdr.bh1.block_status = 0;
     }
+    
+    if (poll_success_count < 5 && (processed > 0 || total_in_blocks > 0)) {
+        std::fprintf(stderr, "[L1 DEBUG process_ring] Processed %d packets (parsed OK), total in blocks: %u\n", 
+                    processed, total_in_blocks);
+    }
+    
     if (metrics_) {
         metrics_->ring_packets_total.fetch_add(total_in_blocks, std::memory_order_relaxed);
         metrics_->ring_packets_processed.fetch_add(static_cast<unsigned>(processed), std::memory_order_relaxed);

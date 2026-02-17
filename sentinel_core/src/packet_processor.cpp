@@ -132,6 +132,16 @@ PacketProcessor::Statistics PacketProcessor::get_statistics() const {
     Statistics stats = stats_;
     if (daemon_) {
         stats.flows_active = daemon_->flow_count();
+        
+        // Get actual packet counts from all workers
+        uint64_t total_packets = 0;
+        for (const auto& worker : daemon_->workers()) {
+            auto* metrics = worker->metrics();
+            if (metrics) {
+                total_packets += metrics->packets_processed.load(std::memory_order_relaxed);
+            }
+        }
+        stats.packets_captured = total_packets;
     }
     return stats;
 }
