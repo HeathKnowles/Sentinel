@@ -9,8 +9,8 @@ This document outlines where your work (Model Training & Feature Evaluation) fit
 ---
 
 ## 1. Your Workspace
-*   **Directory:** `ml_engine/` (Currently empty, reserved for you).
-*   **Goal:** Train models to detect DDoS traffic based on our feature set.
+*   **Directory:** `ml_engine/` (Contains the C-based ONNX inference engine).
+*   **Goal:** Maintain and optimize models trained on the CIC-DDoS2019 dataset.
 
 ## 2. The Contract (Strict)
 We have a strict **Schema Lock** in place. The L1 pipeline produces **exactly 20 features** in a specific order.
