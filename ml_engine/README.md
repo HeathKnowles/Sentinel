@@ -4,7 +4,7 @@ Real-time DDoS detection using Random Forest ONNX model with eBPF integration.
 
 ## Overview
 
-The ML Engine (L2) is a C++20 service that:
+The ML Engine (L2) is a C service that:
 - Consumes feature vectors from l1_native daemon (93-byte L1Output format)
 - Runs ONNX inference with pre-trained Random Forest model
 - Updates eBPF maps for real-time packet filtering
@@ -20,7 +20,7 @@ Packets → l1_native (L1) → stdout → ml_engine (L2) → eBPF map → XDP fi
 ## Dependencies
 
 ### Required
-- **C++20 compiler** (g++ ≥10 or clang++ ≥11)
+- **C compiler** (gcc or clang)
 - **CMake** ≥ 3.16
 
 ### Optional (but recommended)

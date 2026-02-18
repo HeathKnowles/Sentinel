@@ -1,10 +1,10 @@
 # L1 Inference Service (Python Bridge)
 
-> **Role:** Bridges the high-speed C++ L1 Native Daemon with the L2 ML Inference Engine.
+> **Role:** Bridges the high-speed C L1 Native Daemon with the L2 ML Inference Engine.
 > **Input:** Binary stream (93 bytes/record) from `l1_native` (stdin).
 > **Output:** Blocking decisions to L0 Controller (XDP) or logs.
 
-This component is the "brain" of the real-time pipeline. It consumes aggregated flow data from the C++ daemon, normalizes it, runs it through an ONNX model, and decides whether to block traffic.
+This component is the "brain" of the real-time pipeline. It consumes aggregated flow data from the C daemon, normalizes it, runs it through an ONNX model, and decides whether to block traffic.
 
 ## 📂 File Structure & Purpose
 
@@ -23,8 +23,8 @@ This component is the "brain" of the real-time pipeline. It consumes aggregated 
 ## 🚀 How It Works (The Pipeline)
 
 1.  **L0 (XDP):** Filters packets in kernel.
-2.  **L1 Native (C++):** Captures packets, aggregates flows, computes raw features (uses Welford's algorithm for packet-length and inter-arrival variance).
-3.  **The Bridge (Stdin):** C++ Daemon writes `L1Output` structs (93 bytes) to `stdout`.
+2.  **L1 Native (C):** Captures packets, aggregates flows, computes raw features (uses Welford's algorithm for packet-length and inter-arrival variance).
+3.  **The Bridge (Stdin):** C Daemon writes `L1Output` structs (93 bytes) to `stdout`.
 4.  **L1 Python (This Service):**
     *   Reads 93 bytes from `stdin`.
     *   Unpacks header (IPs, Ports) and Features (20 floats).
@@ -53,7 +53,7 @@ python3 -m l1.infer_service --help
 ```
 
 ### 3. Testing with PCAP (Optional)
-You can still run the Python side standalone with a PCAP (bypassing C++ daemon):
+You can still run the Python side standalone with a PCAP (bypassing C daemon):
 *Note: This uses the slower Python-based capture logic.*
 
 ```bash

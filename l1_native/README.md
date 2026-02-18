@@ -1,4 +1,4 @@
-# L1 Native — C++ flow table and feature extraction
+# L1 Native — C flow table and feature extraction
 
 High-performance flow table (Robin Hood hashing), 20-feature extraction, and packet capture (AF_PACKET / AF_XDP stub). Bridges L0 (capture) and L2 (inference).
 

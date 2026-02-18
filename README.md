@@ -7,13 +7,13 @@ L0 (XDP) + L1 (flow table / features) + L2 (ML) pipeline for traffic analysis.
 ```
 Sentinel-main/
 ├── proxy/          # L0 — XDP / eBPF flood filter (C)
-├── l1_native/      # L1 — C++ flow table, feature extraction, packet capture
+├── l1_native/      # L1 — C flow table, feature extraction, packet capture
 ├── l1/             # L2 — Python inference service (ONNX, feature contract)
 ├── ml_engine/      # Optional ML / training assets
 └── ...
 ```
 
-## Build L1 native (C++ daemon)
+## Build L1 native (C daemon)
 
 ```bash
 cd l1_native

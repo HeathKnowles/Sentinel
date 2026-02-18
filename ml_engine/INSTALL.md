@@ -99,7 +99,7 @@ sudo ldconfig
 ## Build Flags
 
 Current CMakeLists.txt configuration:
-- C++20 standard
+- C standard (C11 or later)
 - Release optimizations: -O3 -march=native
 - Warnings: -Wall -Wextra -Wpedantic -Wconversion
 - Note: -Wshadow/-Werror disabled when ONNX Runtime present (header warnings)
