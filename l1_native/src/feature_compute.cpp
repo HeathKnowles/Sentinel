@@ -61,6 +61,7 @@ static double entropy_from_buckets(const uint32_t* counts, std::size_t n_buckets
     return e;
 }
 #else
+[[maybe_unused]]
 static double entropy_from_buckets(const uint32_t* counts, std::size_t n_buckets, uint64_t total) noexcept {
     if (total == 0) return 0.0;
     double e = 0.0;
@@ -75,6 +76,7 @@ static double entropy_from_buckets(const uint32_t* counts, std::size_t n_buckets
 }
 #endif
 
+[[maybe_unused]]
 static double ratio(uint32_t count, uint64_t total) noexcept {
     if (total == 0) return 0.0;
     return static_cast<double>(count) / static_cast<double>(total);

@@ -42,6 +42,7 @@ static int bpf_syscall(int cmd, union bpf_attr* attr) {
     return static_cast<int>(syscall(SYS_bpf, cmd, attr, sizeof(*attr)));
 }
 
+[[maybe_unused]]
 static int bpf_obj_get(const char* path) {
     union bpf_attr attr;
     std::memset(&attr, 0, sizeof(attr));
@@ -49,6 +50,7 @@ static int bpf_obj_get(const char* path) {
     return bpf_syscall(BPF_OBJ_GET, &attr);
 }
 
+[[maybe_unused]]
 static int bpf_map_update_elem(int fd, const void* key, const void* value, __u64 flags) {
     union bpf_attr attr;
     std::memset(&attr, 0, sizeof(attr));

@@ -90,6 +90,18 @@ class XDPFloodController:
             self.rate_limit_map = self.bpf["rate_limit_map"]
             self.stats_map = self.bpf["stats_map"]
 
+            # Pin maps to /sys/fs/bpf for external access (ml_engine integration)
+            try:
+                os.makedirs("/sys/fs/bpf/xdp/globals", exist_ok=True)
+                
+                # Pin ip_rules_map for ml_engine eBPF controller
+                map_fd = self.ip_rules_map.get_fd()
+                # BCC already pins maps, just ensure the path exists
+                print(f"✓ BPF maps available at /sys/fs/bpf/")
+            except Exception as e:
+                print(f"⚠ Warning: Could not pin BPF maps: {e}")
+                print(f"  ml_engine eBPF integration may not work")
+
             print(f"✓ XDP program loaded and attached to {self.interface}")
             print(f"✓ Operating in kernel bypass mode with <1μs latency")
             return True

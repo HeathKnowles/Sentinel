@@ -1,0 +1,40 @@
+{
+  "interface": "wlp46s0",
+  "enable_xdp": false,
+  "enable_sdn": false,
+  
+  "l0_xdp": {
+    "syn_flood_threshold": 10000,
+    "udp_flood_threshold": 50000,
+    "icmp_flood_threshold": 1000
+  },
+  
+  "l1_features": {
+    "max_flows": 1000000,
+    "idle_evict_sec": 5,
+    "num_threads": 1,
+    "use_huge_pages": true
+  },
+  
+  "l2_ml": {
+    "model_path": "ml_engine/models/model.onnx",
+    "normalizer_path": "ml_engine/models/normalizer.json",
+    "confidence_threshold": 0.5,
+    "batch_size": 32,
+    "batch_timeout_ms": 100
+  },
+  
+  "l3_sdn": {
+    "odl_host": "localhost",
+    "odl_port": 8181,
+    "odl_username": "admin",
+    "odl_password": "admin",
+    "block_threshold": 0.9,
+    "rate_limit_threshold": 0.7
+  },
+  
+  "logging": {
+    "level": "info",
+    "file": "sentinel_core.log"
+  }
+}

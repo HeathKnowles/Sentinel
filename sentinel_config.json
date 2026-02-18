@@ -1,0 +1,86 @@
+{
+  "sentinel": {
+    "version": "1.0.0",
+    "deployment_mode": "full_pipeline",
+    "comment": "Unified Sentinel DDoS Detection System Configuration"
+  },
+  
+  "network": {
+    "interface": "eth0",
+    "comment": "Primary network interface for packet capture"
+  },
+  
+  "proxy": {
+    "enabled": true,
+    "mode": 2,
+    "mode_name": "BLACKLIST",
+    "max_pps_per_ip": 10000,
+    "max_pps_global": 1000000,
+    "syn_flood_threshold": 1000,
+    "udp_flood_threshold": 5000,
+    "icmp_flood_threshold": 100,
+    "comment": "XDP filter operates at <1μs latency to drop floods at NIC level"
+  },
+  
+  "l1_native": {
+    "max_flows": 5242880,
+    "idle_evict_sec": 30.0,
+    "num_threads": 0,
+    "use_huge_pages": false,
+    "capture_mode": "af_xdp",
+    "block_size_kb": 4096,
+    "block_nr": 256,
+    "batch_timeout_ms": 10,
+    "comment": "High-performance C++ feature extraction: 20 features per flow"
+  },
+  
+  "ml_engine": {
+    "model_path": "ml_engine/models/model.onnx",
+    "normalizer_path": "ml_engine/models/normalizer.json",
+    "feature_order_path": "ml_engine/feature_order.json",
+    "log_path": "ml_engine/logs/verdicts.jsonl",
+    "bpf_map_path": "/sys/fs/bpf/xdp/globals/ip_rules_map",
+    "confidence_threshold": 0.8,
+    "batch_size": 64,
+    "batch_timeout_ms": 10,
+    "max_blacklist_updates_per_sec": 1000,
+    "onnx_threads": 1,
+    "enable_ebpf": false,
+    "enable_logging": true,
+    "log_level": 1,
+    "comment": "ML inference with ONNX Random Forest. eBPF disabled in pipeline mode (SDN handles blocking)"
+  },
+  
+  "sdn_control": {
+    "enabled": true,
+    "odl_host": "localhost",
+    "odl_port": 8181,
+    "odl_username": "admin",
+    "odl_password": "admin",
+    "odl_topology": "openflow:1",
+    "block_threshold": 0.9,
+    "rate_limit_threshold": 0.75,
+    "max_flows_per_ip": 100,
+    "min_timeout_sec": 60,
+    "max_timeout_sec": 3600,
+    "default_timeout_sec": 300,
+    "timeout_increase_factor": 1.5,
+    "timeout_decrease_factor": 0.8,
+    "repeat_attack_window_sec": 600,
+    "max_cache_entries": 100000,
+    "cache_cleanup_interval_sec": 60,
+    "rate_limit_default_kbps": 1000,
+    "log_path": "sdncontrol/logs/decisions.jsonl",
+    "enable_logging": true,
+    "log_level": 1,
+    "comment": "OpenDaylight SDN integration for automated mitigation rule deployment"
+  },
+  
+  "monitoring": {
+    "enable_stats": true,
+    "stats_interval_sec": 5,
+    "enable_metrics_export": false,
+    "metrics_port": 9090,
+    "comment": "System-wide monitoring and observability"
+  }
+}

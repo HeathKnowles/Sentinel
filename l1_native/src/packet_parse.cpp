@@ -1,6 +1,7 @@
 #include <l1_native/packet_parse.hpp>
 #include <algorithm>
 #include <cstring>
+#include <cstdio>
 
 namespace l1_native {
 
@@ -22,7 +23,14 @@ bool parse_packet(const unsigned char* raw, std::size_t len, double ts,
         off = 18;
         if (off + 2 <= len) eth_type = read_u16_be(raw + 16);
     }
-    if (eth_type != 0x0800 || len < off + 20) return false;
+    if (eth_type != 0x0800 || len < off + 20) {
+        static int non_ipv4_count = 0;
+        if (++non_ipv4_count <= 10) {
+            std::fprintf(stderr, "[L1 DEBUG parse] Rejecting packet: eth_type=0x%04x, len=%zu (not IPv4 or too short)\n",
+                        eth_type, len);
+        }
+        return false;
+    }
     unsigned char ihl = static_cast<unsigned char>((raw[off] & 0x0F) * 4);
     if (len < off + ihl) return false;
     uint8_t protocol = static_cast<uint8_t>(read_u8(raw + off + 9));

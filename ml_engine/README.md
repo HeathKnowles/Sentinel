@@ -62,8 +62,9 @@ Edit `ml_engine/config.json`:
 
 ```json
 {
-  "model_path": "ml_engine/models/model.onnx",
+  "model_path": "ml_engine/ddos_rf_model.onnx",
   "normalizer_path": "ml_engine/models/normalizer.json",
+  "feature_order_path": "ml_engine/feature_order.json",
   "confidence_threshold": 0.8,
   "batch_size": 64,
   "batch_timeout_ms": 10,
@@ -74,6 +75,9 @@ Edit `ml_engine/config.json`:
 
 ### Key Parameters
 
+- **model_path**: Path to ONNX Random Forest model (trained with 20 features)
+- **normalizer_path**: Min-max normalization parameters from training
+- **feature_order_path**: Feature order validation file (ensures L1/L2 compatibility)
 - **confidence_threshold** (0.0-1.0): Minimum confidence to blacklist IP (default: 0.8)
 - **batch_size**: Max flows to batch before inference (default: 64)
 - **batch_timeout_ms**: Max wait time for batch (default: 10ms)
@@ -196,27 +200,38 @@ l2_proc.wait()
 
 ```
 ml_engine/
-├── CMakeLists.txt           # Build configuration
-├── config.json              # Runtime configuration
-├── README.md                # This file
+├── CMakeLists.txt              # Build configuration
+├── config.json                 # Runtime configuration
+├── README.md                   # This file
+├── INSTALL.md                  # Installation guide
+├── ddos_rf_model.onnx          # Random Forest ONNX model (3.7MB, 300 trees)
+├── feature_order.json          # Feature order definition (L1/L2 compatibility check)
 ├── models/
-│   ├── model.onnx           # Random Forest ONNX model
-│   └── normalizer.json      # Feature normalization parameters
+│   └── normalizer.json         # Feature normalization parameters (min-max scaling)
 ├── include/ml_engine/
-│   ├── types.hpp            # Core data structures
-│   ├── onnx_inference.hpp   # ONNX wrapper
-│   ├── classifier.hpp       # Classification pipeline
-│   ├── l1_stream_reader.hpp # L1Output stream consumer
-│   └── ebpf_controller.hpp  # eBPF map integration
+│   ├── types.hpp               # Core data structures (L1Output, Verdict, Config)
+│   ├── onnx_inference.hpp      # ONNX Runtime wrapper
+│   ├── classifier.hpp          # Classification pipeline
+│   ├── l1_stream_reader.hpp    # L1Output binary stream consumer
+│   └── ebpf_controller.hpp     # eBPF map integration
 └── src/
-    ├── types.cpp
-    ├── normalizer.cpp
-    ├── onnx_inference.cpp
-    ├── classifier.cpp
-    ├── l1_stream_reader.cpp
-    ├── ebpf_controller.cpp
-    └── main.cpp             # Entry point
+    ├── types.cpp               # IP string conversion, verdict helpers
+    ├── normalizer.cpp          # Min-max normalization from JSON
+    ├── onnx_inference.cpp      # ONNX model loading and batch inference
+    ├── classifier.cpp          # Feature normalization + inference + verdict
+    ├── l1_stream_reader.cpp    # Stdin reader with batching
+    ├── ebpf_controller.cpp     # bpf_map_update_elem wrapper
+    └── main.cpp                # Entry point, config parsing, signal handling
 ```
+
+### Model Information
+
+- **Model**: Random Forest with 300 trees, max depth 18
+- **Input**: 20 features (flow metrics from l1_native)
+- **Output**: Probability of DDoS attack (0.0-1.0)
+- **Training**: CICDDoS2019 dataset (balanced binary classification)
+- **Size**: 3.7MB ONNX format
+- **Feature order validation**: Automatically checked against `feature_order.json` on startup
 
 ## License
 

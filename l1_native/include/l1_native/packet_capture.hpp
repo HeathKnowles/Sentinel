@@ -37,11 +37,11 @@ public:
 
 private:
     int fd_;
-    CaptureMetrics* metrics_;
     void* ring_;
     std::size_t ring_len_;
     unsigned int block_size_;
     unsigned int block_nr_;
+    CaptureMetrics* metrics_;
 };
 
 } // namespace l1_native

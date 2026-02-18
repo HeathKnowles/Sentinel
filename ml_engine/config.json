@@ -1,6 +1,7 @@
 {
-  "model_path": "ml_engine/models/model.onnx",
+  "model_path": "ml_engine/ddos_rf_model.onnx",
   "normalizer_path": "ml_engine/models/normalizer.json",
+  "feature_order_path": "ml_engine/feature_order.json",
   "log_path": "ml_engine/logs/verdicts.jsonl",
   "bpf_map_path": "/sys/fs/bpf/xdp/globals/ip_rules_map",
   "confidence_threshold": 0.8,
