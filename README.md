@@ -6,40 +6,23 @@ Multi-layered real-time DDoS detection and mitigation system combining XDP/eBPF,
 
 ```mermaid
 graph TD
-┌─────────────┐
-│   Network   │
-└──────┬──────┘
-       │
-       ▼
-┌────────────────────────────────────────────┐
-│  L0: XDP/eBPF Proxy (C)                    │  <1μs latency
-│  • Drops obvious floods at NIC             │  Stateless
-│  • Per-CPU lockless operation              │
-└───────────────┬────────────────────────────┘
-                │ Clean traffic
-                ▼
-┌────────────────────────────────────────────┐
-│  L1: Feature Extraction (l1_native - C)    │  High perf
-│  • AF_XDP packet capture                   │  Millions flows/sec
-│  • 20 statistical features per flow        │
-│  • Outputs 93-byte binary stream           │
-└───────────────┬────────────────────────────┘
-                │ Feature vectors (stdout)
-                ▼
-┌────────────────────────────────────────────┐
-│  L2: ML Inference (ml_engine - C)          │  Real-time
-│  • ONNX Random Forest model                │  Batch inference
-│  • Confidence-based classification         │
-│  • Outputs binary Verdict stream           │
-└───────────────┬────────────────────────────┘
-                │ Verdicts (stdout)
-                ▼
-┌────────────────────────────────────────────┐
-│  L3: SDN Control (sdn_control - C)         │  Automated
-│  • Policy engine with adaptive timeouts    │  Network-wide
-│  • OpenDaylight REST API integration       │  mitigation
-│  • Deploys mitigation rules to switches    │
-└────────────────────────────────────────────┘
+    Network((Network)) --> L0[L0: XDP/eBPF Proxy - C]
+    L0 -->|Clean traffic| L1[L1: Extraction Plane - C]
+    L1 -->|Feature vectors| L2[L2: Inference Plane - C]
+    L2 -->|Verdicts| L3[L3: SDN Control - C]
+
+    subgraph "System Architecture"
+        L0
+        L1
+        L2
+        L3
+    end
+
+    style Network fill:#f9f,stroke:#333,stroke-width:2px
+    style L0 fill:#e1f5fe,stroke:#01579b,stroke-width:2px
+    style L1 fill:#e8f5e9,stroke:#2e7d32,stroke-width:2px
+    style L2 fill:#fff3e0,stroke:#e65100,stroke-width:2px
+    style L3 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
 ```
 
 ## 🚀 Quick Start
