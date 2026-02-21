@@ -1,34 +1,12 @@
-# Python
-__pycache__/
-*.py[cod]
 .venv/
-.env
-
-# C++
-build/
-build-*/
+.vscode/
+__pycache__/
 *.o
-*.a
-*.so
 *.obj
 *.exe
-
-# CI / logs
+*.dll
+*.so
+*.out
 *.log
-*.tmp
-*.cache
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Legacy / optional
-dist/
-wheels/
-*.egg-info
-.pytest_cache/
-.mypy_cache/
-
-
-# Tests
-test*
+Sentinel-main/
+.vs/
